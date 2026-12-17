@@ -1,6 +1,6 @@
 // Pivoted monthly payment schedule matrix with horizon slice, sticky axes, and 120-month disclosure.
 
-import { Check } from 'lucide-react';
+import { ArrowUpRight, Check } from 'lucide-react';
 import type { PayoffDebtSummary, PayoffScheduleMonth } from '@/app/lib/payoff-engine';
 import { fmt, ScheduleHorizon } from '../types';
 
@@ -88,6 +88,13 @@ export default function PayoffMatrixView({
                     return (
                       <td
                         key={row.month}
+                        title={
+                          justPaidOff
+                            ? 'Final payoff month'
+                            : isExtra
+                            ? 'Includes rollover or extra payment'
+                            : undefined
+                        }
                         style={{
                           color: justPaidOff
                             ? 'var(--as-status-success)'
@@ -103,9 +110,11 @@ export default function PayoffMatrixView({
                         }}
                       >
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                          {justPaidOff && (
+                          {justPaidOff ? (
                             <Check size={11} strokeWidth={2.4} aria-hidden="true" focusable="false" />
-                          )}
+                          ) : isExtra ? (
+                            <ArrowUpRight size={11} strokeWidth={2.2} aria-hidden="true" focusable="false" />
+                          ) : null}
                           <span>{fmt(cell.pay)}</span>
                         </span>
                       </td>

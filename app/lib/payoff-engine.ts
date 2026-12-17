@@ -167,7 +167,10 @@ export function simulatePayoffPlan(
     const minPayment = Math.max(0, Number(d.minimum_payment) || 0);
     const monthlyRate = apr / 100 / 12;
     const rawRequired = targetMonths
-      ? Math.ceil(Math.max(computeTargetPayment(startingBalance, apr, targetMonths), minPayment) * 100) / 100
+      ? Math.min(
+          Math.ceil(Math.max(computeTargetPayment(startingBalance, apr, targetMonths), minPayment) * 100) / 100,
+          round2(startingBalance + startingBalance * monthlyRate)
+        )
       : round2(minPayment);
     const diag = diagnoseDebt({
       balance: startingBalance,

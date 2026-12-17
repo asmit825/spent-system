@@ -45,12 +45,12 @@ export default function PayoffCurveChart({ debtsOrder, schedule }: PayoffCurveCh
         <AreaChart data={curveData}>
           <defs>
             <linearGradient id="debtsPrincipalGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#84cc16" stopOpacity={0.3} />
-              <stop offset="95%" stopColor="#84cc16" stopOpacity={0.02} />
+              <stop offset="5%" stopColor="var(--as-accent-primary)" stopOpacity={0.3} />
+              <stop offset="95%" stopColor="var(--as-accent-primary)" stopOpacity={0.02} />
             </linearGradient>
             <linearGradient id="debtsInterestGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#f43f5e" stopOpacity={0.28} />
-              <stop offset="95%" stopColor="#f43f5e" stopOpacity={0.02} />
+              <stop offset="5%" stopColor="var(--as-status-error)" stopOpacity={0.28} />
+              <stop offset="95%" stopColor="var(--as-status-error)" stopOpacity={0.02} />
             </linearGradient>
           </defs>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--as-border-subtle)" />
@@ -93,7 +93,7 @@ export default function PayoffCurveChart({ debtsOrder, schedule }: PayoffCurveCh
           <Area
             type="monotone"
             dataKey="remaining_total"
-            stroke="#84cc16"
+            stroke="var(--as-accent-primary)"
             strokeWidth={2}
             fill="url(#debtsPrincipalGrad)"
             name="remaining_total"
@@ -101,7 +101,7 @@ export default function PayoffCurveChart({ debtsOrder, schedule }: PayoffCurveCh
           <Area
             type="monotone"
             dataKey="cumulative_interest"
-            stroke="#f43f5e"
+            stroke="var(--as-status-error)"
             strokeWidth={1.75}
             fill="url(#debtsInterestGrad)"
             name="cumulative_interest"

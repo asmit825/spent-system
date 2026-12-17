@@ -42,6 +42,7 @@ export function useDebtsWorkspace() {
   const [showPayoffConfig, setShowPayoffConfig] = useState(false);
   const [targetMonths, setTargetMonths] = useState('');
   const [committedPlan, setCommittedPlan] = useState<CommittedPlan | null>(null);
+  const [committedExtra, setCommittedExtra] = useState(0);
   const [committedHydrated, setCommittedHydrated] = useState(false);
   const [committing, setCommitting] = useState(false);
   const [showLinkModal, setShowLinkModal] = useState(false);
@@ -87,9 +88,12 @@ export function useDebtsWorkspace() {
           if (committed) {
             setStrategy(committed.strategy === 'avalanche' ? 'avalanche' : 'snowball');
             setTargetMonths(committed.target_months ? String(committed.target_months) : '');
+            setCommittedExtra(Number(committed.extra_payment) || 0);
             setExcludedDebtIds(
               Array.isArray(committed.excluded_debt_ids) ? committed.excluded_debt_ids : []
             );
+          } else {
+            setCommittedExtra(0);
           }
           setCommittedHydrated(true);
         }
@@ -150,12 +154,28 @@ export function useDebtsWorkspace() {
       if (targetMonths) {
         params.target_months = parseInt(targetMonths, 10);
       }
+      if (committedExtra > 0) {
+        params.extra_payment = committedExtra;
+      }
       axios
         .get('/api/debts/payoff', { params })
         .then((r) => {
-          if (active) setPayoff(r.data);
+          if (active) {
+            setPayoff(r.data);
+            setError((prev) =>
+              prev === 'Unable to calculate payoff schedule. Please try again.' ? null : prev
+            );
+          }
         })
-        .catch(console.error);
+        .catch((err) => {
+          console.error(err);
+          if (!active) return;
+          if (axios.isAxiosError(err) && err.response?.status === 401) {
+            setUnauthorized(true);
+          } else {
+            setError('Unable to calculate payoff schedule. Please try again.');
+          }
+        });
     } else {
       Promise.resolve().then(() => {
         if (active) setPayoff(null);
@@ -164,7 +184,7 @@ export function useDebtsWorkspace() {
     return () => {
       active = false;
     };
-  }, [committedHydrated, debts, strategy, excludedDebtIds, targetMonths]);
+  }, [committedHydrated, debts, strategy, excludedDebtIds, targetMonths, committedExtra]);
 
   const toggleDebtInPlan = (debtId: string) => {
     setExcludedDebtIds((prev) =>
@@ -404,12 +424,13 @@ export function useDebtsWorkspace() {
       const plan = await axios
         .post('/api/debts/payoff/commit', {
           strategy,
-          extra_payment: 0,
+          extra_payment: committedExtra,
           target_months: targetMonths ? parseInt(targetMonths, 10) : null,
           excluded_debt_ids: excludedDebtIds.length ? excludedDebtIds : null,
         })
         .then((r) => r.data);
       setCommittedPlan(plan);
+      setCommittedExtra(Number(plan?.extra_payment) || 0);
       localStorage.setItem('planCommittedAt', Date.now().toString());
       await load();
     } catch (e) {
@@ -426,6 +447,7 @@ export function useDebtsWorkspace() {
     try {
       await axios.delete('/api/debts/payoff/committed');
       setCommittedPlan(null);
+      setCommittedExtra(0);
       await load();
     } catch (e) {
       console.error(e);
@@ -442,9 +464,6 @@ export function useDebtsWorkspace() {
 
   const totalDebt = debts.reduce((s, d) => s + Number(d.balance), 0);
   const totalPayments = debts.reduce((s, d) => s + Number(d.minimum_payment), 0);
-  const goodDebt = debts
-    .filter((d) => d.debt_quality === 'good')
-    .reduce((s, d) => s + Number(d.balance), 0);
   const badDebt = debts
     .filter((d) => d.debt_quality === 'bad')
     .reduce((s, d) => s + Number(d.balance), 0);
@@ -505,7 +524,6 @@ export function useDebtsWorkspace() {
     retryLoad,
     totalDebt,
     totalPayments,
-    goodDebt,
     badDebt,
     totalDueNow,
   };
