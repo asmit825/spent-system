@@ -10,6 +10,7 @@ import {
   CommittedPlan,
   DebtFormState,
   BonusFormState,
+  VisibleRows,
   DEBT_TYPES,
   PAYMENT_STRATEGIES,
   INITIAL_DEBT_FORM,
@@ -22,6 +23,8 @@ export function useDebtsWorkspace() {
   const [debts, setDebts] = useState<Debt[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [unauthorized, setUnauthorized] = useState(false);
+  const [visibleRows, setVisibleRows] = useState<VisibleRows>(5);
   const [submitting, setSubmitting] = useState(false);
   const [uploadingCsv, setUploadingCsv] = useState(false);
   const [showModal, setShowModal] = useState(false);
@@ -77,10 +80,17 @@ export function useDebtsWorkspace() {
         setDebts(debtsRes.data);
         setCommittedPlan(committedRes.data);
         setError(null);
+        setUnauthorized(false);
       })
       .catch((err) => {
         console.error(err);
-        setError('Unable to load debt records. Check your connection and try again.');
+        if (axios.isAxiosError(err) && err.response?.status === 401) {
+          setUnauthorized(true);
+          setError(null);
+        } else {
+          setUnauthorized(false);
+          setError('Unable to load debt records. Check your connection and try again.');
+        }
       })
       .finally(() => {
         setLoading(false);
@@ -425,6 +435,9 @@ export function useDebtsWorkspace() {
     debts,
     loading,
     error,
+    unauthorized,
+    visibleRows,
+    setVisibleRows,
     submitting,
     uploadingCsv,
     showModal,

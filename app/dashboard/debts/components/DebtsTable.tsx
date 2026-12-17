@@ -1,19 +1,7 @@
-// Editable All Debts table card with CSV import/export actions and search/sort state.
+// Dense inline-editable Debts table with sticky scroll height toggle, search, and filtered footer totals.
 
-import { RefObject } from 'react';
-import {
-  AlertTriangle,
-  CheckCircle2,
-  CreditCard,
-  Download,
-  ExternalLink,
-  FileUp,
-  Link2,
-  Plus,
-  Target,
-  Upload,
-  XCircle,
-} from 'lucide-react';
+import { AlertTriangle, CreditCard, ExternalLink, Link2, Plus } from 'lucide-react';
+import { diagnoseDebt } from '@/app/lib/payoff-engine';
 import DeleteButton from '../../components/DeleteButton';
 import InlineEdit from '../../components/InlineEdit';
 import TableHeader from '../../components/TableHeader';
@@ -25,164 +13,144 @@ import {
   DEBT_TYPES,
   fmt,
   PAYMENT_STRATEGIES,
-  QUALITY_CONFIG,
+  TIER_DOT_CONFIG,
+  VisibleRows,
 } from '../types';
 
 interface DebtsTableProps {
   debts: Debt[];
   loading: boolean;
-  uploadingCsv: boolean;
-  csvInputRef: RefObject<HTMLInputElement | null>;
+  unauthorized: boolean;
+  visibleRows: VisibleRows;
+  onChangeVisibleRows: (rows: VisibleRows) => void;
   allDebtsTable: DebtTableControls;
   committedPlan: CommittedPlan | null;
-  onDownloadTemplate: () => void;
-  onDownloadExport: () => void;
-  onFileUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  onOpenBonusModal: () => void;
   onOpenAddModal: () => void;
   onUpdateDebt: (id: string, payload: Record<string, unknown>) => Promise<void>;
   onDeleteDebt: (id: string) => Promise<void>;
   onOpenLinkModal: (debt: Debt) => void;
 }
 
+const ROW_LIMIT_OPTIONS: ReadonlyArray<{ value: VisibleRows; label: string }> = [
+  { value: 5, label: '5' },
+  { value: 10, label: '10' },
+  { value: 'all', label: 'All' },
+];
+
 export default function DebtsTable({
   debts,
   loading,
-  uploadingCsv,
-  csvInputRef,
+  unauthorized,
+  visibleRows,
+  onChangeVisibleRows,
   allDebtsTable,
   committedPlan,
-  onDownloadTemplate,
-  onDownloadExport,
-  onFileUpload,
-  onOpenBonusModal,
   onOpenAddModal,
   onUpdateDebt,
   onDeleteDebt,
   onOpenLinkModal,
 }: DebtsTableProps) {
+  const filtered = allDebtsTable.data;
+  const isFiltered = allDebtsTable.searchQuery.trim().length > 0 && filtered.length !== debts.length;
+  const isScrollable =
+    visibleRows !== 'all' && !loading && !unauthorized && filtered.length > visibleRows;
+  const cappedMaxHeight =
+    isScrollable && typeof visibleRows === 'number' ? 30 + visibleRows * 34 + 32 : undefined;
+
+  const filteredBalance = filtered.reduce((s, d) => s + (Number(d.balance) || 0), 0);
+  const filteredMin = filtered.reduce((s, d) => s + (Number(d.minimum_payment) || 0), 0);
+  const filteredDueNow = filtered.reduce((s, d) => s + (Number(d.amount_due_immediately) || 0), 0);
+  const filteredMoInt = filtered.reduce((s, d) => s + diagnoseDebt(d).monthly_interest, 0);
+  const filteredCalc = filtered.reduce((s, d) => s + (Number(d.calculated_payment) || 0), 0);
+
   return (
-    <div className="card section">
-      <div className="card-header">
-        <h3>
+    <section className="debts-panel" aria-label="Accounts table">
+      <div className="debts-panel-bar">
+        <h3 className="debts-panel-title">
           <CreditCard
-            size={16}
+            size={14}
             strokeWidth={2.0}
             aria-hidden="true"
             focusable="false"
             style={{ color: 'var(--as-text-secondary)' }}
           />
-          <span>All Debts</span>
+          <span>Accounts</span>
+          {!loading && !unauthorized && (
+            <span className="debts-count-pill">
+              {isFiltered ? `${filtered.length} of ${debts.length}` : debts.length}
+            </span>
+          )}
         </h3>
-        <div className="card-header-actions">
-          <button
-            type="button"
-            className="btn btn-secondary btn-small"
-            onClick={onDownloadTemplate}
-            title="Download CSV template"
-          >
-            <Download size={14} strokeWidth={2.0} aria-hidden="true" focusable="false" />
-            Template
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary btn-small"
-            onClick={onDownloadExport}
-            disabled={debts.length === 0}
-            title="Export debts to CSV"
-          >
-            <Upload size={14} strokeWidth={2.0} aria-hidden="true" focusable="false" />
-            Export
-          </button>
-          <input
-            ref={csvInputRef}
-            type="file"
-            accept=".csv"
-            onChange={onFileUpload}
-            className="sr-only"
-            tabIndex={-1}
-            aria-label="Upload debts CSV file"
-          />
-          <button
-            type="button"
-            className="btn btn-secondary btn-small"
-            onClick={() => csvInputRef.current?.click()}
-            disabled={uploadingCsv}
-            title="Upload CSV file"
-          >
-            <FileUp size={14} strokeWidth={2.0} aria-hidden="true" focusable="false" />
-            {uploadingCsv ? 'Uploading...' : 'Upload'}
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary btn-small"
-            onClick={onOpenBonusModal}
-            disabled={debts.length === 0}
-          >
-            <Target size={14} strokeWidth={2.0} aria-hidden="true" focusable="false" />
-            Plan Bonus
-          </button>
+
+        <div className="debts-bar-controls">
+          <div className="debts-row-limit-group">
+            <span className="debts-row-limit-label">Rows:</span>
+            <div className="debts-seg-control" role="group" aria-label="Visible debt rows">
+              {ROW_LIMIT_OPTIONS.map((opt) => (
+                <button
+                  key={String(opt.value)}
+                  type="button"
+                  className={`debts-seg-btn${visibleRows === opt.value ? ' active' : ''}`}
+                  aria-pressed={visibleRows === opt.value}
+                  onClick={() => onChangeVisibleRows(opt.value)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {isScrollable && <span className="debts-overflow-hint">scroll for all</span>}
           <TableSearch
             searchQuery={allDebtsTable.searchQuery}
             setSearchQuery={allDebtsTable.setSearchQuery}
             isOpen={allDebtsTable.searchOpen}
             setIsOpen={allDebtsTable.setSearchOpen}
           />
-          <button type="button" className="btn btn-primary btn-small" onClick={onOpenAddModal}>
-            <Plus size={14} strokeWidth={2.0} aria-hidden="true" focusable="false" />
-            <span>Add Debt</span>
-          </button>
         </div>
       </div>
 
       {loading ? (
-        <div
-          style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '8px 0' }}
-          aria-busy="true"
-          aria-label="Loading debts"
-        >
-          <div className="skeleton" style={{ height: 38, width: '100%' }} />
-          <div className="skeleton" style={{ height: 48, width: '100%' }} />
-          <div className="skeleton" style={{ height: 48, width: '100%' }} />
-          <div className="skeleton" style={{ height: 48, width: '100%' }} />
+        <div className="debts-loading-row" role="status" aria-label="Loading debts">
+          <span style={{ fontSize: '0.75rem', color: 'var(--as-text-secondary)' }}>
+            Loading debts...
+          </span>
+          <div className="skeleton" style={{ height: 30, width: '100%' }} />
+          <div className="skeleton" style={{ height: 32, width: '100%' }} />
+          <div className="skeleton" style={{ height: 32, width: '100%' }} />
+        </div>
+      ) : unauthorized ? (
+        <div className="debts-empty-state">
+          <span>Sign in to load debt records.</span>
         </div>
       ) : debts.length === 0 ? (
-        <div className="empty-state">
-          <div className="empty-icon">
-            <CheckCircle2 size={32} strokeWidth={1.5} aria-hidden="true" focusable="false" />
-          </div>
-          <h3>No debts recorded</h3>
-          <p>Add credit cards, loans, or mortgages to compare Snowball and Avalanche payoff plans.</p>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={onOpenAddModal}
-            style={{ marginTop: 12 }}
-          >
-            <Plus size={14} strokeWidth={2.0} aria-hidden="true" focusable="false" />
-            Add Debt
+        <div className="debts-empty-state">
+          <span>No debts recorded.</span>
+          <button type="button" className="btn btn-primary btn-small" onClick={onOpenAddModal}>
+            <Plus size={13} strokeWidth={2.0} aria-hidden="true" focusable="false" />
+            <span>Add Debt</span>
           </button>
         </div>
-      ) : allDebtsTable.data.length === 0 ? (
-        <div className="empty-state">
-          <h3>No matching debts</h3>
-          <p>No debts match &ldquo;{allDebtsTable.searchQuery}&rdquo;.</p>
+      ) : filtered.length === 0 ? (
+        <div className="debts-empty-state">
+          <span>No debts match your search.</span>
           <button
             type="button"
             className="btn btn-secondary btn-small"
             onClick={() => allDebtsTable.setSearchQuery('')}
-            style={{ marginTop: 12 }}
           >
             Clear Search
           </button>
         </div>
       ) : (
-        <div className="table-responsive">
-          <table className="data-table">
+        <div
+          className={`debts-table-scroll${isScrollable ? ' is-capped' : ''}`}
+          style={{ maxHeight: cappedMaxHeight }}
+        >
+          <table className="debts-table">
             <thead>
               <tr>
                 <TableHeader
-                  label="Name"
+                  label="Debt"
                   sortKey="name"
                   activeKey={allDebtsTable.sortKey}
                   activeDirection={allDebtsTable.sortDirection}
@@ -196,7 +164,7 @@ export default function DebtsTable({
                   onClick={allDebtsTable.requestSort}
                 />
                 <TableHeader
-                  label="Quality"
+                  label="Tier"
                   sortKey="debt_quality"
                   activeKey={allDebtsTable.sortKey}
                   activeDirection={allDebtsTable.sortDirection}
@@ -219,7 +187,7 @@ export default function DebtsTable({
                   style={{ textAlign: 'right' }}
                 />
                 <TableHeader
-                  label="Min Payment"
+                  label="Min"
                   sortKey="minimum_payment"
                   activeKey={allDebtsTable.sortKey}
                   activeDirection={allDebtsTable.sortDirection}
@@ -227,7 +195,7 @@ export default function DebtsTable({
                   style={{ textAlign: 'right' }}
                 />
                 <TableHeader
-                  label="Amount Due Now"
+                  label="Due Now"
                   sortKey="amount_due_immediately"
                   activeKey={allDebtsTable.sortKey}
                   activeDirection={allDebtsTable.sortDirection}
@@ -235,7 +203,7 @@ export default function DebtsTable({
                   style={{ textAlign: 'right' }}
                 />
                 <TableHeader
-                  label="Monthly Interest"
+                  label="Mo. Int"
                   sortKey="monthly_interest"
                   activeKey={allDebtsTable.sortKey}
                   activeDirection={allDebtsTable.sortDirection}
@@ -243,14 +211,14 @@ export default function DebtsTable({
                   style={{ textAlign: 'right' }}
                 />
                 <TableHeader
-                  label="This Month Strategy"
+                  label="Strategy"
                   sortKey="payment_strategy"
                   activeKey={allDebtsTable.sortKey}
                   activeDirection={allDebtsTable.sortDirection}
                   onClick={allDebtsTable.requestSort}
                 />
                 <TableHeader
-                  label="Calculated Payment"
+                  label="Calc"
                   sortKey="calculated_payment"
                   activeKey={allDebtsTable.sortKey}
                   activeDirection={allDebtsTable.sortDirection}
@@ -263,16 +231,29 @@ export default function DebtsTable({
               </tr>
             </thead>
             <tbody>
-              {allDebtsTable.data.map((d) => {
-                const qualityInfo = QUALITY_CONFIG[d.debt_quality] || QUALITY_CONFIG.neutral;
+              {filtered.map((d) => {
+                const tierInfo = TIER_DOT_CONFIG[d.debt_quality] || TIER_DOT_CONFIG.neutral;
+                const diag = diagnoseDebt(d);
+                const strategyMeta = PAYMENT_STRATEGIES.find(
+                  (p) => p.value === (d.payment_strategy || 'minimum')
+                );
+                const calcColor =
+                  d.payment_strategy === 'payoff_plan'
+                    ? 'var(--as-status-info)'
+                    : d.payment_strategy === 'due_now'
+                    ? 'var(--as-status-error)'
+                    : 'var(--as-status-warning)';
+
                 return (
                   <tr key={d.id}>
-                    <td style={{ fontWeight: 600 }}>{d.name}</td>
+                    <td className="debts-name-cell" title={d.name}>
+                      {d.name}
+                    </td>
                     <td>
                       <select
                         value={d.debt_type}
                         aria-label={`Debt type for ${d.name}`}
-                        className="inline-table-select"
+                        className="debts-select-compact"
                         onChange={async (e) => {
                           await onUpdateDebt(d.id, { debt_type: e.target.value });
                         }}
@@ -285,35 +266,19 @@ export default function DebtsTable({
                       </select>
                     </td>
                     <td>
-                      <span className={`badge ${qualityInfo.badgeClass}`}>
-                        {d.debt_quality === 'good' ? (
-                          <CheckCircle2
-                            size={12}
-                            strokeWidth={2.0}
-                            aria-hidden="true"
-                            focusable="false"
-                          />
-                        ) : d.debt_quality === 'bad' ? (
-                          <XCircle
-                            size={12}
-                            strokeWidth={2.0}
-                            aria-hidden="true"
-                            focusable="false"
-                          />
-                        ) : (
-                          <AlertTriangle
-                            size={12}
-                            strokeWidth={2.0}
-                            aria-hidden="true"
-                            focusable="false"
-                          />
-                        )}
-                        <span>{qualityInfo.label}</span>
+                      <span className="debts-tier-dot-label">
+                        <span
+                          className="debts-tier-dot"
+                          style={{ backgroundColor: tierInfo.dotColor }}
+                          aria-hidden="true"
+                        />
+                        <span>{tierInfo.label}</span>
                       </span>
                     </td>
                     <td className="amount">
                       <InlineEdit
                         value={d.balance}
+                        ariaLabel={`Edit balance for ${d.name}`}
                         onSave={async (v) => {
                           await onUpdateDebt(d.id, { balance: Number(v) });
                         }}
@@ -323,18 +288,31 @@ export default function DebtsTable({
                       <InlineEdit
                         value={d.interest_rate}
                         format="percent"
+                        ariaLabel={`Edit APR for ${d.name}`}
                         onSave={async (v) => {
                           await onUpdateDebt(d.id, { interest_rate: Number(v) });
                         }}
                       />
                     </td>
                     <td className="amount">
-                      <InlineEdit
-                        value={d.minimum_payment}
-                        onSave={async (v) => {
-                          await onUpdateDebt(d.id, { minimum_payment: Number(v) });
-                        }}
-                      />
+                      <span className="debts-min-cell-wrap">
+                        {diag.is_negative_amortization && (
+                          <span
+                            className="debts-neg-amort-icon"
+                            title={`Minimum does not cover ${fmt(diag.monthly_interest)} monthly interest. Shortfall: ${fmt(diag.shortfall)}/mo.`}
+                            aria-label={`Negative amortization warning for ${d.name}: shortfall ${fmt(diag.shortfall)} per month`}
+                          >
+                            <AlertTriangle size={12} strokeWidth={2.0} aria-hidden="true" focusable="false" />
+                          </span>
+                        )}
+                        <InlineEdit
+                          value={d.minimum_payment}
+                          ariaLabel={`Edit minimum payment for ${d.name}`}
+                          onSave={async (v) => {
+                            await onUpdateDebt(d.id, { minimum_payment: Number(v) });
+                          }}
+                        />
+                      </span>
                     </td>
                     <td
                       className="amount"
@@ -348,6 +326,7 @@ export default function DebtsTable({
                     >
                       <InlineEdit
                         value={d.amount_due_immediately || null}
+                        ariaLabel={`Edit amount due now for ${d.name}`}
                         onSave={async (v) => {
                           await onUpdateDebt(d.id, {
                             amount_due_immediately: Number(v) || 0,
@@ -356,25 +335,19 @@ export default function DebtsTable({
                       />
                     </td>
                     <td className="amount" style={{ color: 'var(--as-status-warning)' }}>
-                      {fmt((Number(d.balance) * Number(d.interest_rate)) / 100 / 12)}
+                      {fmt(diag.monthly_interest)}
                     </td>
                     <td>
                       <select
                         value={d.payment_strategy || 'minimum'}
                         aria-label={`Monthly payment strategy for ${d.name}`}
-                        className="inline-table-select"
+                        className="debts-select-compact"
                         onChange={async (e) => {
                           await onUpdateDebt(d.id, { payment_strategy: e.target.value });
                         }}
                         style={{
-                          color: (() => {
-                            const s = PAYMENT_STRATEGIES.find(
-                              (p) => p.value === (d.payment_strategy || 'minimum')
-                            );
-                            return s ? s.color : 'var(--as-text-primary)';
-                          })(),
+                          color: strategyMeta ? strategyMeta.color : 'var(--as-text-primary)',
                           fontWeight: 600,
-                          minWidth: 132,
                         }}
                       >
                         {PAYMENT_STRATEGIES.map((p) => (
@@ -386,19 +359,8 @@ export default function DebtsTable({
                     </td>
                     <td className="amount">
                       <span
-                        style={{
-                          fontWeight: 700,
-                          color: (() => {
-                            const s = d.payment_strategy || 'minimum';
-                            if (s === 'payoff_plan') return 'var(--as-status-info)';
-                            if (s === 'due_now') return 'var(--as-status-error)';
-                            return 'var(--as-status-warning)';
-                          })(),
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'flex-end',
-                          gap: 5,
-                        }}
+                        className="debts-min-cell-wrap"
+                        style={{ fontWeight: 700, color: calcColor }}
                         title={
                           d.payment_strategy === 'payoff_plan' && !committedPlan
                             ? 'Commit a payoff plan below to lock in target payments'
@@ -407,7 +369,7 @@ export default function DebtsTable({
                       >
                         {d.payment_strategy === 'payoff_plan' && !committedPlan && (
                           <AlertTriangle
-                            size={14}
+                            size={12}
                             strokeWidth={2.0}
                             aria-hidden="true"
                             focusable="false"
@@ -420,47 +382,32 @@ export default function DebtsTable({
                     <td className="col-actions">
                       <div className="row-actions-group">
                         {d.url && (
-                          <div className="tooltip-wrapper">
-                            <a
-                              href={d.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="icon-action-btn"
-                              aria-label={`Visit payment site for ${d.name}`}
-                            >
-                              <ExternalLink
-                                size={14}
-                                strokeWidth={2.0}
-                                aria-hidden="true"
-                                focusable="false"
-                              />
-                            </a>
-                            <div className="tooltip-bubble" role="tooltip">
-                              <span>Visit payment site</span>
-                            </div>
-                          </div>
-                        )}
-                        <div className="tooltip-wrapper">
-                          <button
-                            type="button"
+                          <a
+                            href={d.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
                             className="icon-action-btn"
-                            onClick={() => onOpenLinkModal(d)}
-                            aria-label={`Edit payment link for ${d.name}`}
+                            title="Visit payment site"
+                            aria-label={`Visit payment site for ${d.name}`}
                           >
-                            <Link2
-                              size={14}
-                              strokeWidth={2.0}
-                              aria-hidden="true"
-                              focusable="false"
-                              style={{
-                                color: d.url ? 'var(--as-status-info)' : undefined,
-                              }}
-                            />
-                          </button>
-                          <div className="tooltip-bubble" role="tooltip">
-                            <span>{d.url ? 'Edit payment link' : 'Add payment link'}</span>
-                          </div>
-                        </div>
+                            <ExternalLink size={13} strokeWidth={2.0} aria-hidden="true" focusable="false" />
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          className="icon-action-btn"
+                          onClick={() => onOpenLinkModal(d)}
+                          title={d.url ? 'Edit payment link' : 'Add payment link'}
+                          aria-label={`Edit payment link for ${d.name}`}
+                        >
+                          <Link2
+                            size={13}
+                            strokeWidth={2.0}
+                            aria-hidden="true"
+                            focusable="false"
+                            style={{ color: d.url ? 'var(--as-status-info)' : undefined }}
+                          />
+                        </button>
                         <DeleteButton
                           onDelete={() => onDeleteDebt(d.id)}
                           ariaLabel={`Delete ${d.name}`}
@@ -471,9 +418,37 @@ export default function DebtsTable({
                 );
               })}
             </tbody>
+            <tfoot>
+              <tr>
+                <td colSpan={3}>
+                  Total ({isFiltered ? `${filtered.length} of ${debts.length}` : debts.length})
+                </td>
+                <td className="amount">{fmt(filteredBalance)}</td>
+                <td className="amount" style={{ color: 'var(--as-text-tertiary)' }}>
+                  —
+                </td>
+                <td className="amount">{fmt(filteredMin)}</td>
+                <td
+                  className="amount"
+                  style={{
+                    color: filteredDueNow > 0 ? 'var(--as-status-error)' : 'var(--as-text-tertiary)',
+                  }}
+                >
+                  {filteredDueNow > 0 ? fmt(filteredDueNow) : '—'}
+                </td>
+                <td className="amount" style={{ color: 'var(--as-status-warning)' }}>
+                  {fmt(filteredMoInt)}
+                </td>
+                <td />
+                <td className="amount" style={{ color: 'var(--as-status-info)' }}>
+                  {fmt(filteredCalc)}
+                </td>
+                <td />
+              </tr>
+            </tfoot>
           </table>
         </div>
       )}
-    </div>
+    </section>
   );
 }

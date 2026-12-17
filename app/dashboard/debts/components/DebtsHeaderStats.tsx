@@ -1,138 +1,196 @@
-// Header, error banner, and summary metric cards for the Debts route.
+// Dense single-row header with inline KPI pills, CSV/modal actions, and recovery banners.
 
-import { AlertTriangle, CreditCard, Zap } from 'lucide-react';
+import { RefObject } from 'react';
+import Link from 'next/link';
+import {
+  AlertTriangle,
+  CreditCard,
+  Download,
+  FileUp,
+  Plus,
+  Target,
+  Upload,
+  Zap,
+} from 'lucide-react';
 import { fmt } from '../types';
 
 interface DebtsHeaderStatsProps {
   loading: boolean;
   error: string | null;
+  unauthorized: boolean;
+  debtsCount: number;
+  uploadingCsv: boolean;
+  csvInputRef: RefObject<HTMLInputElement | null>;
   totalDebt: number;
   totalPayments: number;
-  goodDebt: number;
   badDebt: number;
   totalDueNow: number;
   onRetry: () => void;
+  onDownloadTemplate: () => void;
+  onDownloadExport: () => void;
+  onFileUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onOpenBonusModal: () => void;
+  onOpenAddModal: () => void;
 }
 
 export default function DebtsHeaderStats({
   loading,
   error,
+  unauthorized,
+  debtsCount,
+  uploadingCsv,
+  csvInputRef,
   totalDebt,
   totalPayments,
-  goodDebt,
   badDebt,
   totalDueNow,
   onRetry,
+  onDownloadTemplate,
+  onDownloadExport,
+  onFileUpload,
+  onOpenBonusModal,
+  onOpenAddModal,
 }: DebtsHeaderStatsProps) {
   return (
     <>
-      <div className="page-header">
-        <div>
-          <h2>
+      <div className="debts-top-header">
+        <div className="debts-title-cluster">
+          <h2 className="debts-title">
             <CreditCard
-              size={20}
+              size={16}
               strokeWidth={2.0}
               aria-hidden="true"
               focusable="false"
               style={{ color: 'var(--as-accent-primary)', flexShrink: 0 }}
             />
-            <span>Debts &amp; Payoff Strategy</span>
+            <span>Debts</span>
           </h2>
-          <p>Track liabilities, interest rates, and monthly payoff amortization.</p>
-        </div>
-      </div>
-
-      {error && (
-        <div className="error-state-banner section" role="alert">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <AlertTriangle size={16} strokeWidth={2.0} aria-hidden="true" focusable="false" />
-            <span>{error}</span>
+          <div className="debts-kpi-strip" aria-label="Debt summary metrics">
+            <span className="debts-kpi-pill">
+              <span className="debts-kpi-label">Total</span>
+              <span className="debts-kpi-val">{loading ? '—' : fmt(totalDebt)}</span>
+            </span>
+            <span className="debts-kpi-pill">
+              <span className="debts-kpi-label">Min</span>
+              <span className="debts-kpi-val">{loading ? '—' : fmt(totalPayments)}</span>
+            </span>
+            <span className="debts-kpi-pill">
+              <span className="debts-kpi-label">Bad</span>
+              <span
+                className="debts-kpi-val"
+                style={{
+                  color:
+                    !loading && badDebt > 0.005
+                      ? 'var(--as-status-error)'
+                      : 'var(--as-text-tertiary)',
+                }}
+              >
+                {loading ? '—' : fmt(badDebt)}
+              </span>
+            </span>
+            {!loading && totalDueNow > 0 && (
+              <span
+                className="debts-kpi-pill"
+                style={{
+                  borderColor: 'color-mix(in srgb, var(--as-status-error) 35%, transparent)',
+                }}
+              >
+                <Zap
+                  size={12}
+                  strokeWidth={2.0}
+                  aria-hidden="true"
+                  focusable="false"
+                  style={{ color: 'var(--as-status-error)' }}
+                />
+                <span className="debts-kpi-label" style={{ color: 'var(--as-status-error)' }}>
+                  Due Now
+                </span>
+                <span className="debts-kpi-val" style={{ color: 'var(--as-status-error)' }}>
+                  {fmt(totalDueNow)}
+                </span>
+              </span>
+            )}
           </div>
-          <button type="button" className="btn btn-secondary btn-small" onClick={onRetry}>
-            Retry
+        </div>
+
+        <div className="debts-actions-bar">
+          <button
+            type="button"
+            className="btn btn-secondary btn-small"
+            onClick={onDownloadTemplate}
+            title="Download CSV template"
+          >
+            <Download size={13} strokeWidth={2.0} aria-hidden="true" focusable="false" />
+            <span>Template</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-small"
+            onClick={onDownloadExport}
+            disabled={debtsCount === 0}
+            title="Export debts to CSV"
+          >
+            <Upload size={13} strokeWidth={2.0} aria-hidden="true" focusable="false" />
+            <span>Export</span>
+          </button>
+          <input
+            ref={csvInputRef}
+            type="file"
+            accept=".csv"
+            onChange={onFileUpload}
+            className="sr-only"
+            tabIndex={-1}
+            aria-label="Upload debts CSV file"
+          />
+          <button
+            type="button"
+            className="btn btn-secondary btn-small"
+            onClick={() => csvInputRef.current?.click()}
+            disabled={uploadingCsv}
+            title="Upload CSV file"
+          >
+            <FileUp size={13} strokeWidth={2.0} aria-hidden="true" focusable="false" />
+            <span>{uploadingCsv ? 'Uploading...' : 'Upload'}</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-small"
+            onClick={onOpenBonusModal}
+            disabled={debtsCount === 0}
+          >
+            <Target size={13} strokeWidth={2.0} aria-hidden="true" focusable="false" />
+            <span>Plan Bonus</span>
+          </button>
+          <button type="button" className="btn btn-primary btn-small" onClick={onOpenAddModal}>
+            <Plus size={13} strokeWidth={2.0} aria-hidden="true" focusable="false" />
+            <span>Add Debt</span>
           </button>
         </div>
-      )}
-
-      <div className={`debt-stats-grid ${!loading && totalDueNow > 0 ? 'cols-5' : ''} section`}>
-        <div className={`stat-card${!loading && Math.abs(totalDebt) < 0.005 ? ' stat-zero' : ''}`}>
-          <div className="stat-label">Total Debt</div>
-          {loading ? (
-            <div className="skeleton" style={{ height: 28, width: 120, marginTop: 6 }} />
-          ) : (
-            <div className="stat-value tabular-nums">{fmt(totalDebt)}</div>
-          )}
-        </div>
-        <div
-          className={`stat-card${!loading && Math.abs(totalPayments) < 0.005 ? ' stat-zero' : ''}`}
-        >
-          <div className="stat-label">Monthly Payments</div>
-          {loading ? (
-            <div className="skeleton" style={{ height: 28, width: 110, marginTop: 6 }} />
-          ) : (
-            <div className="stat-value tabular-nums">{fmt(totalPayments)}</div>
-          )}
-        </div>
-        <div className={`stat-card${!loading && goodDebt <= 0.005 ? ' stat-zero' : ''}`}>
-          <div className="stat-label">Good Debt</div>
-          {loading ? (
-            <div className="skeleton" style={{ height: 28, width: 110, marginTop: 6 }} />
-          ) : (
-            <>
-              <div
-                className="stat-value tabular-nums"
-                style={{
-                  color: goodDebt > 0.005 ? 'var(--as-status-success)' : 'var(--as-text-tertiary)',
-                }}
-              >
-                {fmt(goodDebt)}
-              </div>
-              <div className="stat-sub tabular-nums" style={{ color: 'var(--as-text-secondary)' }}>
-                {totalDebt > 0 ? ((goodDebt / totalDebt) * 100).toFixed(0) : 0}% of total
-              </div>
-            </>
-          )}
-        </div>
-        <div className={`stat-card${!loading && badDebt <= 0.005 ? ' stat-zero' : ''}`}>
-          <div className="stat-label">Bad Debt</div>
-          {loading ? (
-            <div className="skeleton" style={{ height: 28, width: 110, marginTop: 6 }} />
-          ) : (
-            <>
-              <div
-                className="stat-value tabular-nums"
-                style={{
-                  color: badDebt > 0.005 ? 'var(--as-status-error)' : 'var(--as-text-tertiary)',
-                }}
-              >
-                {fmt(badDebt)}
-              </div>
-              <div className="stat-sub tabular-nums" style={{ color: 'var(--as-text-secondary)' }}>
-                {totalDebt > 0 ? ((badDebt / totalDebt) * 100).toFixed(0) : 0}% of total
-              </div>
-            </>
-          )}
-        </div>
-        {!loading && totalDueNow > 0 && (
-          <div className="stat-card">
-            <div
-              className="stat-label"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 4,
-                color: 'var(--as-status-error)',
-              }}
-            >
-              <Zap size={14} strokeWidth={2.0} aria-hidden="true" focusable="false" />
-              Amount Due Now
-            </div>
-            <div className="stat-value tabular-nums" style={{ color: 'var(--as-status-error)' }}>
-              {fmt(totalDueNow)}
-            </div>
-          </div>
-        )}
       </div>
+
+      {unauthorized ? (
+        <div className="debts-banner" role="alert">
+          <div className="debts-banner-msg">
+            <AlertTriangle size={15} strokeWidth={2.0} aria-hidden="true" focusable="false" />
+            <span>Sign in or enter Sandbox Mode to view and manage your debts.</span>
+          </div>
+          <Link href="/" className="btn btn-primary btn-small">
+            Sign In / Sandbox
+          </Link>
+        </div>
+      ) : (
+        error && (
+          <div className="debts-banner" role="alert">
+            <div className="debts-banner-msg">
+              <AlertTriangle size={15} strokeWidth={2.0} aria-hidden="true" focusable="false" />
+              <span>{error}</span>
+            </div>
+            <button type="button" className="btn btn-secondary btn-small" onClick={onRetry}>
+              Retry
+            </button>
+          </div>
+        )
+      )}
     </>
   );
 }

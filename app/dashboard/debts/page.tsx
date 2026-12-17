@@ -12,29 +12,34 @@ export default function Debts() {
   const ws = useDebtsWorkspace();
 
   return (
-    <div className="fade-in">
+    <div className="debts-workspace fade-in">
       <DebtsHeaderStats
         loading={ws.loading}
         error={ws.error}
+        unauthorized={ws.unauthorized}
+        debtsCount={ws.debts.length}
+        uploadingCsv={ws.uploadingCsv}
+        csvInputRef={ws.csvInputRef}
         totalDebt={ws.totalDebt}
         totalPayments={ws.totalPayments}
-        goodDebt={ws.goodDebt}
         badDebt={ws.badDebt}
         totalDueNow={ws.totalDueNow}
         onRetry={ws.retryLoad}
+        onDownloadTemplate={ws.downloadTemplate}
+        onDownloadExport={ws.downloadExport}
+        onFileUpload={ws.handleFileUpload}
+        onOpenBonusModal={() => ws.setShowBonusModal(true)}
+        onOpenAddModal={() => ws.setShowModal(true)}
       />
 
       <DebtsTable
         debts={ws.debts}
         loading={ws.loading}
-        uploadingCsv={ws.uploadingCsv}
-        csvInputRef={ws.csvInputRef}
+        unauthorized={ws.unauthorized}
+        visibleRows={ws.visibleRows}
+        onChangeVisibleRows={ws.setVisibleRows}
         allDebtsTable={ws.allDebtsTable}
         committedPlan={ws.committedPlan}
-        onDownloadTemplate={ws.downloadTemplate}
-        onDownloadExport={ws.downloadExport}
-        onFileUpload={ws.handleFileUpload}
-        onOpenBonusModal={() => ws.setShowBonusModal(true)}
         onOpenAddModal={() => ws.setShowModal(true)}
         onUpdateDebt={ws.updateDebtItem}
         onDeleteDebt={ws.deleteDebtItem}

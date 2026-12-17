@@ -65,6 +65,23 @@ export interface DebtFormState {
   url: string;
 }
 
+export type VisibleRows = 5 | 10 | 'all';
+
+export const TIER_DOT_CONFIG = {
+  good: {
+    label: 'Good',
+    dotColor: 'var(--as-status-success)',
+  },
+  bad: {
+    label: 'Bad',
+    dotColor: 'var(--as-status-error)',
+  },
+  neutral: {
+    label: 'Neutral',
+    dotColor: 'var(--as-status-warning)',
+  },
+};
+
 export interface BonusFormState {
   total_amount: string;
   strategy: string;
@@ -97,21 +114,6 @@ export const PAYMENT_STRATEGIES = [
   { value: 'due_now', label: 'Due Now', color: 'var(--as-status-error)' },
   { value: 'payoff_plan', label: 'Payoff Plan', color: 'var(--as-status-info)' },
 ];
-
-export const QUALITY_CONFIG = {
-  good: {
-    label: 'Good',
-    badgeClass: 'badge-green',
-  },
-  bad: {
-    label: 'Bad',
-    badgeClass: 'badge-red',
-  },
-  neutral: {
-    label: 'Neutral',
-    badgeClass: 'badge-amber',
-  },
-};
 
 export const INITIAL_DEBT_FORM: DebtFormState = {
   name: '',

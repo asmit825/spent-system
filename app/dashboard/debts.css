@@ -1,0 +1,442 @@
+/* Dense Terminal layout, KPI pills, sticky-scroll table, and Payoff Workbench styles for the Debts route. */
+
+.debts-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 32px;
+}
+
+.debts-top-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 2px 2px;
+}
+
+.debts-title-cluster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.debts-title {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--as-font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--as-text-primary);
+  letter-spacing: -0.01em;
+}
+
+.debts-kpi-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.debts-kpi-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: var(--as-bg-surface);
+  border: 1px solid var(--as-border-subtle);
+  border-radius: var(--as-radius-pill);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.debts-kpi-label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--as-text-secondary);
+}
+
+.debts-kpi-val {
+  font-family: var(--as-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  font-size: 0.75rem;
+  color: var(--as-text-primary);
+}
+
+.debts-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.debts-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 14px;
+  border-radius: var(--as-radius-md);
+  border: 1px solid color-mix(in srgb, var(--as-status-error) 35%, transparent);
+  background: color-mix(in srgb, var(--as-status-error) 10%, var(--as-bg-surface));
+  color: var(--as-status-error);
+  font-size: 0.8125rem;
+}
+
+.debts-banner-warning {
+  border-color: color-mix(in srgb, var(--as-status-warning) 35%, transparent);
+  background: color-mix(in srgb, var(--as-status-warning) 10%, var(--as-bg-surface));
+  color: var(--as-status-warning);
+}
+
+.debts-banner-msg {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.debts-panel {
+  background: var(--as-bg-surface);
+  border: 1px solid var(--as-border-subtle);
+  border-radius: var(--as-radius-md);
+  overflow: visible;
+}
+
+.debts-panel-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  background: var(--as-bg-elevated);
+  border-bottom: 1px solid var(--as-border-subtle);
+  border-top-left-radius: var(--as-radius-md);
+  border-top-right-radius: var(--as-radius-md);
+}
+
+.debts-panel-title {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--as-font-display);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--as-text-primary);
+}
+
+.debts-count-pill {
+  font-family: var(--as-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--as-text-secondary);
+  padding: 1px 6px;
+  background: var(--as-bg-base);
+  border: 1px solid var(--as-border-subtle);
+  border-radius: var(--as-radius-pill);
+}
+
+.debts-bar-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.debts-seg-control {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  background: var(--as-bg-base);
+  border: 1px solid var(--as-border-subtle);
+  border-radius: var(--as-radius-sm);
+  gap: 2px;
+}
+
+.debts-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: none;
+  border-radius: var(--as-radius-sm);
+  background: transparent;
+  color: var(--as-text-secondary);
+  font-family: var(--as-font-body);
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--as-duration-fast) var(--as-ease-snap),
+    color var(--as-duration-fast) var(--as-ease-snap);
+}
+
+.debts-seg-btn:hover {
+  color: var(--as-text-primary);
+}
+
+.debts-seg-btn:focus-visible {
+  outline: 2px solid var(--as-accent-primary);
+  outline-offset: 1px;
+}
+
+.debts-seg-btn.active {
+  background: var(--as-bg-elevated);
+  color: var(--as-text-primary);
+  font-weight: 600;
+}
+
+.debts-row-limit-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.debts-row-limit-label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--as-text-secondary);
+}
+
+.debts-overflow-hint {
+  font-size: 0.6875rem;
+  font-family: var(--as-font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--as-text-secondary);
+  white-space: nowrap;
+}
+
+.debts-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: visible;
+  border-bottom-left-radius: var(--as-radius-md);
+  border-bottom-right-radius: var(--as-radius-md);
+}
+
+.debts-table-scroll.is-capped {
+  overflow-y: auto;
+}
+
+.debts-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.debts-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 30px;
+  box-sizing: border-box;
+  padding: 5px 10px;
+  text-align: left;
+  font-family: var(--as-font-body);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--as-text-secondary);
+  background: var(--as-bg-elevated);
+  border-bottom: 1px solid var(--as-border-subtle);
+}
+
+.debts-table tbody td {
+  height: 34px;
+  box-sizing: border-box;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--as-border-subtle);
+  color: var(--as-text-primary);
+  vertical-align: middle;
+}
+
+.debts-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.debts-table tbody tr:hover td {
+  background: color-mix(in srgb, var(--as-text-primary) 2%, transparent);
+}
+
+.debts-table tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  height: 32px;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  font-family: var(--as-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 0.75rem;
+  background: var(--as-bg-elevated);
+  border-top: 1px solid var(--as-border-strong);
+  color: var(--as-text-primary);
+}
+
+.debts-table .amount {
+  text-align: right;
+  font-family: var(--as-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.debts-name-cell {
+  font-weight: 600;
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.debts-select-compact {
+  appearance: none;
+  background-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 6px center;
+  border: 1px solid transparent;
+  border-radius: var(--as-radius-sm);
+  color: var(--as-text-secondary);
+  font-family: var(--as-font-body);
+  font-size: 0.75rem;
+  height: 24px;
+  padding: 0 18px 0 6px;
+  cursor: pointer;
+  transition: border-color var(--as-duration-fast) var(--as-ease-snap),
+    background-color var(--as-duration-fast) var(--as-ease-snap);
+}
+
+.debts-select-compact:hover {
+  border-color: var(--as-border-subtle);
+  background-color: var(--as-bg-base);
+  color: var(--as-text-primary);
+}
+
+.debts-select-compact:focus-visible {
+  outline: 2px solid var(--as-accent-primary);
+  outline-offset: 1px;
+  border-color: var(--as-accent-primary);
+  background-color: var(--as-bg-base);
+}
+
+.debts-tier-dot-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--as-text-secondary);
+}
+
+.debts-tier-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--as-radius-pill);
+  flex-shrink: 0;
+}
+
+.debts-table .inline-edit-trigger {
+  padding: 1px 4px;
+  margin: -1px -4px;
+  font-size: 0.75rem;
+}
+
+.debts-table .inline-edit-input {
+  min-height: 24px;
+  height: 24px;
+  font-size: 0.75rem;
+  padding: 1px 6px;
+  width: 88px;
+}
+
+.debts-table .icon-action-btn {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+}
+
+.debts-min-cell-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.debts-neg-amort-icon {
+  color: var(--as-status-error);
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  cursor: help;
+}
+
+.debts-empty-state {
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--as-text-secondary);
+  font-size: 0.8125rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.debts-loading-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+}
+
+@media (max-width: 640px) {
+  .debts-top-header {
+    align-items: stretch;
+  }
+
+  .debts-actions-bar .btn,
+  .debts-seg-btn {
+    min-height: 44px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .debts-select-compact,
+  .debts-table .inline-edit-input {
+    min-height: 44px;
+    font-size: 1rem;
+  }
+
+  .debts-table .inline-edit-trigger {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .debts-table .icon-action-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .debts-seg-btn,
+  .debts-select-compact,
+  .debts-track-bar-fill {
+    transition: none;
+  }
+}
