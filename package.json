@@ -10,7 +10,7 @@
     "build": "npm run typecheck && next build",
     "start": "next start",
     "version:next": "node scripts/version.mjs",
-    "test:unit": "node tests/verify_math_invariants_empirical.js && node tests/verify_m6_adversarial.js",
+    "test:unit": "node tests/verify_math_invariants_empirical.js && node tests/verify_m6_adversarial.js && node tests/verify_payoff_engine.js && node tests/verify_payoff_api.js",
     "test:e2e": "node tests/e2e/runner.js",
     "test": "npm run test:unit && npm run test:e2e"
   },
