@@ -756,6 +756,7 @@ runner.register(1, '1.17', 'Recharts visualizations use pure idleAustin token pa
     path.join(APP_DIR, 'dashboard/this-month/page.tsx'),
     path.join(APP_DIR, 'dashboard/expenses/page.tsx'),
     path.join(APP_DIR, 'dashboard/debts/page.tsx'),
+    path.join(APP_DIR, 'dashboard/debts/components/PayoffCurveChart.tsx'),
   ].filter(fs.existsSync);
 
   const legacyChartColors = /(#F59E0B|#FBBF24|#2dd4bf|#60a5fa|#fb7185|#a78bfa|#34d399)/i;
