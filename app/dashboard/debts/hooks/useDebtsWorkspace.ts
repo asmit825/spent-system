@@ -2,11 +2,11 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import axios from 'axios';
+import type { PayoffScheduleResponse, PayoffStrategy } from '@/app/lib/payoff-engine';
 import useTable from '../../hooks/useTable';
 import {
   Debt,
   BonusPlanResult,
-  PayoffPlanResult,
   CommittedPlan,
   DebtFormState,
   BonusFormState,
@@ -35,18 +35,20 @@ export function useDebtsWorkspace() {
     strategy: 'snowball',
     notes: '',
   });
-  const [payoff, setPayoff] = useState<PayoffPlanResult | null>(null);
-  const [strategy, setStrategy] = useState<'snowball' | 'avalanche'>('snowball');
+  const [payoff, setPayoff] = useState<PayoffScheduleResponse | null>(null);
+  const [strategy, setStrategy] = useState<PayoffStrategy>('snowball');
   const [bonusPlan, setBonusPlan] = useState<BonusPlanResult | null>(null);
   const [excludedDebtIds, setExcludedDebtIds] = useState<string[]>([]);
   const [showPayoffConfig, setShowPayoffConfig] = useState(false);
   const [targetMonths, setTargetMonths] = useState('');
   const [committedPlan, setCommittedPlan] = useState<CommittedPlan | null>(null);
+  const [committedHydrated, setCommittedHydrated] = useState(false);
   const [committing, setCommitting] = useState(false);
   const [showLinkModal, setShowLinkModal] = useState(false);
   const [linkModalDebt, setLinkModalDebt] = useState<Debt | null>(null);
   const [linkModalUrl, setLinkModalUrl] = useState('');
   const csvInputRef = useRef<HTMLInputElement>(null);
+  const hydratedRef = useRef(false);
 
   const allDebtsTable = useTable<Debt>(debts, {
     searchKeys: ['name', 'debt_type', 'debt_quality', 'payment_strategy', 'url'],
@@ -78,12 +80,28 @@ export function useDebtsWorkspace() {
     ])
       .then(([debtsRes, committedRes]) => {
         setDebts(debtsRes.data);
-        setCommittedPlan(committedRes.data);
+        const committed = committedRes.data as CommittedPlan | null;
+        setCommittedPlan(committed);
+        if (!hydratedRef.current) {
+          hydratedRef.current = true;
+          if (committed) {
+            setStrategy(committed.strategy === 'avalanche' ? 'avalanche' : 'snowball');
+            setTargetMonths(committed.target_months ? String(committed.target_months) : '');
+            setExcludedDebtIds(
+              Array.isArray(committed.excluded_debt_ids) ? committed.excluded_debt_ids : []
+            );
+          }
+          setCommittedHydrated(true);
+        }
         setError(null);
         setUnauthorized(false);
       })
       .catch((err) => {
         console.error(err);
+        if (!hydratedRef.current) {
+          hydratedRef.current = true;
+          setCommittedHydrated(true);
+        }
         if (axios.isAxiosError(err) && err.response?.status === 401) {
           setUnauthorized(true);
           setError(null);
@@ -122,6 +140,7 @@ export function useDebtsWorkspace() {
   }, [showModal, showBonusModal, showPayoffConfig, showLinkModal]);
 
   useEffect(() => {
+    if (!committedHydrated) return;
     let active = true;
     if (debts.length > 0) {
       const params: Record<string, string | number> = { strategy };
@@ -145,7 +164,7 @@ export function useDebtsWorkspace() {
     return () => {
       active = false;
     };
-  }, [debts, strategy, excludedDebtIds, targetMonths]);
+  }, [committedHydrated, debts, strategy, excludedDebtIds, targetMonths]);
 
   const toggleDebtInPlan = (debtId: string) => {
     setExcludedDebtIds((prev) =>

@@ -1,34 +1,44 @@
-// Payoff Plan section displaying strategy controls, target timeline, bar chart, and schedule.
+// Consolidated Payoff Workbench combining Queue, Curve, and Matrix views with committed plan controls.
 
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
+import { useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  Grid,
+  ListOrdered,
   Mountain,
   Settings,
   Snowflake,
-  Target,
-  TrendingUp,
+  TrendingDown,
   Unlock,
   X,
 } from 'lucide-react';
-import { CommittedPlan, fmt, PayoffPlanResult } from '../types';
-import PayoffScheduleTable, { LegacyScheduleRow } from './PayoffScheduleTable';
+import type { PayoffScheduleResponse, PayoffStrategy } from '@/app/lib/payoff-engine';
+import { CommittedPlan, fmt, ScheduleHorizon, WorkbenchView } from '../types';
+import PayoffCurveChart from './PayoffCurveChart';
+import PayoffMatrixView from './PayoffMatrixView';
+import PayoffQueueView from './PayoffQueueView';
 
 interface PayoffPlanSectionProps {
-  payoff: PayoffPlanResult;
-  strategy: 'snowball' | 'avalanche';
-  onChangeStrategy: (strategy: 'snowball' | 'avalanche') => void;
+  payoff: PayoffScheduleResponse;
+  strategy: PayoffStrategy;
+  onChangeStrategy: (strategy: PayoffStrategy) => void;
   targetMonths: string;
   onChangeTargetMonths: (months: string) => void;
   excludedDebtIds: string[];
   committedPlan: CommittedPlan | null;
   committing: boolean;
-  totalPayments: number;
+  hasDebts: boolean;
   onCommitPlan: () => Promise<void>;
   onUnlockPlan: () => Promise<void>;
   onOpenConfigure: () => void;
 }
+
+const HORIZON_OPTIONS: ReadonlyArray<{ value: ScheduleHorizon; label: string }> = [
+  { value: 12, label: '12m' },
+  { value: 24, label: '24m' },
+  { value: 120, label: 'All' },
+];
 
 export default function PayoffPlanSection({
   payoff,
@@ -39,110 +49,162 @@ export default function PayoffPlanSection({
   excludedDebtIds,
   committedPlan,
   committing,
-  totalPayments,
+  hasDebts,
   onCommitPlan,
   onUnlockPlan,
   onOpenConfigure,
 }: PayoffPlanSectionProps) {
-  const now = new Date();
-  const maxM = Math.max(...payoff.debts_order.map((d) => d.months_to_payoff), 1);
-  const tickCount = Math.min(maxM, 12);
-  const ticks = Array.from({ length: tickCount + 1 }, (_, i) =>
-    Math.round((i * maxM) / tickCount)
-  );
-  const formatMonthTick = (v: number) => {
-    const d = new Date(now);
-    d.setMonth(d.getMonth() + v);
-    return d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
-  };
-  const chartData = payoff.debts_order.map((d) => {
-    const payoffDate = new Date(now);
-    payoffDate.setMonth(payoffDate.getMonth() + d.months_to_payoff);
-    return {
-      ...d,
-      payoff_label: payoffDate.toLocaleDateString('en-US', {
-        month: 'short',
-        year: '2-digit',
-      }),
-    };
-  });
+  const [view, setView] = useState<WorkbenchView>('queue');
+  const [horizon, setHorizon] = useState<ScheduleHorizon>(24);
 
-  const debtStates = payoff.debts_order.map((d) => ({
-    id: d.debt_id,
-    name: d.debt_name,
-    balance: Number(d.starting_balance),
-    rate: Number(d.interest_rate) / 100 / 12,
-    minPay: Number(d.required_payment),
-  }));
-  const totalBudget = debtStates.reduce((s, d) => s + d.minPay, 0);
-  const schedule: LegacyScheduleRow[] = [];
-  const simMonths = Math.min(maxM, 120);
+  const parsedTarget = targetMonths ? parseInt(targetMonths, 10) : NaN;
+  const hasValidTarget = Number.isFinite(parsedTarget) && parsedTarget > 0;
+  const targetDateLabel = hasValidTarget
+    ? (() => {
+        const now = new Date();
+        const date = new Date(now.getFullYear(), now.getMonth() + parsedTarget, 1);
+        return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+      })()
+    : null;
 
-  for (let m = 0; m < simMonths; m++) {
-    const monthDate = new Date(now);
-    monthDate.setMonth(monthDate.getMonth() + m);
-    const label = monthDate.toLocaleDateString('en-US', {
-      month: 'short',
-      year: '2-digit',
-    });
-    const row: LegacyScheduleRow = { month: m, label, payments: {}, total: 0, isCurrent: m === 0 };
-
-    let remaining_budget = totalBudget;
-    for (const ds of debtStates) {
-      if (ds.balance <= 0.01) {
-        row.payments[ds.id] = { pay: 0, remaining: 0, paidOff: true };
-        continue;
-      }
-      const interest = ds.balance * ds.rate;
-      const minDue = Math.min(ds.minPay, ds.balance + interest);
-      row.payments[ds.id] = {
-        pay: minDue,
-        remaining: ds.balance,
-        interest,
-        paidOff: false,
-      };
-      remaining_budget -= minDue;
-    }
-
-    for (const ds of debtStates) {
-      if (ds.balance <= 0.01 || remaining_budget <= 0.01) continue;
-      const p = row.payments[ds.id];
-      const canApply = Math.min(remaining_budget, ds.balance + (p.interest || 0) - p.pay);
-      if (canApply > 0.01) {
-        p.pay += canApply;
-        remaining_budget -= canApply;
-      }
-      break;
-    }
-
-    for (const ds of debtStates) {
-      if (ds.balance <= 0.01) continue;
-      const p = row.payments[ds.id];
-      const interest = ds.balance * ds.rate;
-      ds.balance = Math.max(0, ds.balance + interest - p.pay);
-      p.remaining = ds.balance;
-      p.paidOff = ds.balance <= 0.01;
-      row.total += p.pay;
-    }
-
-    schedule.push(row);
-    if (debtStates.every((ds) => ds.balance <= 0.01)) break;
-  }
+  const negAmortDebts = payoff.debts_order.filter((d) => d.is_negative_amortization);
+  const cappedDebts = payoff.debts_order.filter((d) => d.hit_cap);
 
   return (
-    <div className="card section">
-      <div className="card-header">
-        <h3>
-          <TrendingUp
-            size={16}
-            strokeWidth={2.0}
-            aria-hidden="true"
-            focusable="false"
-            style={{ color: 'var(--as-text-secondary)' }}
-          />
-          <span>Payoff Plan</span>
-        </h3>
-        <div className="card-header-actions">
+    <section className="debts-panel" aria-label="Payoff workbench">
+      <div className="debts-panel-bar">
+        <div className="debts-bar-controls">
+          <div className="debts-seg-control" role="group" aria-label="Payoff workbench view">
+            <button
+              type="button"
+              className={`debts-seg-btn${view === 'queue' ? ' active' : ''}`}
+              aria-pressed={view === 'queue'}
+              onClick={() => setView('queue')}
+            >
+              <ListOrdered size={12} strokeWidth={2.0} aria-hidden="true" focusable="false" />
+              <span>Queue</span>
+            </button>
+            <button
+              type="button"
+              className={`debts-seg-btn${view === 'curve' ? ' active' : ''}`}
+              aria-pressed={view === 'curve'}
+              onClick={() => setView('curve')}
+            >
+              <TrendingDown size={12} strokeWidth={2.0} aria-hidden="true" focusable="false" />
+              <span>Curve</span>
+            </button>
+            <button
+              type="button"
+              className={`debts-seg-btn${view === 'matrix' ? ' active' : ''}`}
+              aria-pressed={view === 'matrix'}
+              onClick={() => setView('matrix')}
+            >
+              <Grid size={12} strokeWidth={2.0} aria-hidden="true" focusable="false" />
+              <span>Matrix</span>
+            </button>
+          </div>
+
+          <span className="debts-telemetry">
+            <strong
+              style={{
+                color: payoff.hit_cap ? 'var(--as-status-error)' : 'var(--as-status-success)',
+              }}
+            >
+              {payoff.total_months} mo
+            </strong>
+            <span aria-hidden="true">·</span>
+            <span>
+              <strong style={{ color: 'var(--as-status-error)' }}>
+                {fmt(payoff.total_interest_paid)}
+              </strong>{' '}
+              int
+            </span>
+            <span aria-hidden="true">·</span>
+            <strong style={{ color: 'var(--as-text-primary)' }}>
+              {fmt(payoff.total_budget)}/mo
+            </strong>
+          </span>
+        </div>
+
+        <div className="debts-bar-controls">
+          {view === 'matrix' && (
+            <div className="debts-seg-control" role="group" aria-label="Schedule horizon">
+              {HORIZON_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={`debts-seg-btn${horizon === opt.value ? ' active' : ''}`}
+                  aria-pressed={horizon === opt.value}
+                  onClick={() => setHorizon(opt.value)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="debts-target-wrap">
+            <input
+              type="number"
+              min={1}
+              max={600}
+              className="debts-target-input"
+              aria-label="Target payoff months"
+              value={targetMonths}
+              onChange={(e) => onChangeTargetMonths(e.target.value)}
+              placeholder={`${payoff.total_months || 12} mo`}
+            />
+            {targetMonths && (
+              <button
+                type="button"
+                className="icon-action-btn"
+                onClick={() => onChangeTargetMonths('')}
+                aria-label="Clear target payoff months"
+                title="Clear target payoff months"
+              >
+                <X size={12} strokeWidth={2.0} aria-hidden="true" focusable="false" />
+              </button>
+            )}
+            {targetDateLabel && (
+              <span className="debts-target-date">by {targetDateLabel}</span>
+            )}
+          </div>
+
+          <div className="debts-seg-control" role="group" aria-label="Payoff strategy">
+            <button
+              type="button"
+              className={`debts-seg-btn${strategy === 'snowball' ? ' active' : ''}`}
+              aria-pressed={strategy === 'snowball'}
+              onClick={() => onChangeStrategy('snowball')}
+            >
+              <Snowflake size={12} strokeWidth={2.0} aria-hidden="true" focusable="false" />
+              <span>Snowball</span>
+            </button>
+            <button
+              type="button"
+              className={`debts-seg-btn${strategy === 'avalanche' ? ' active' : ''}`}
+              aria-pressed={strategy === 'avalanche'}
+              onClick={() => onChangeStrategy('avalanche')}
+            >
+              <Mountain size={12} strokeWidth={2.0} aria-hidden="true" focusable="false" />
+              <span>Avalanche</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-secondary btn-small"
+            onClick={onOpenConfigure}
+            aria-label="Configure payoff debts"
+            title="Configure payoff debts"
+          >
+            <Settings size={13} strokeWidth={2.0} aria-hidden="true" focusable="false" />
+            <span>Configure</span>
+            {excludedDebtIds.length > 0 && (
+              <span className="debts-count-pill">{excludedDebtIds.length} excl</span>
+            )}
+          </button>
+
           {committedPlan ? (
             <button
               type="button"
@@ -151,11 +213,11 @@ export default function PayoffPlanSection({
                 color: 'var(--as-status-success)',
                 borderColor: 'color-mix(in srgb, var(--as-status-success) 35%, transparent)',
               }}
-              disabled={committing}
+              disabled={committing || !hasDebts}
               onClick={onUnlockPlan}
             >
-              <Unlock size={14} strokeWidth={2.0} aria-hidden="true" focusable="false" />
-              {committing ? 'Unlocking...' : 'Unlock Plan'}
+              <Unlock size={13} strokeWidth={2.0} aria-hidden="true" focusable="false" />
+              <span>{committing ? 'Unlocking...' : 'Unlock'}</span>
             </button>
           ) : (
             <button
@@ -165,330 +227,49 @@ export default function PayoffPlanSection({
                 color: 'var(--as-status-info)',
                 borderColor: 'color-mix(in srgb, var(--as-status-info) 35%, transparent)',
               }}
-              disabled={committing}
+              disabled={committing || !hasDebts}
               onClick={onCommitPlan}
             >
-              <CheckCircle2 size={14} strokeWidth={2.0} aria-hidden="true" focusable="false" />
-              {committing ? 'Committing...' : 'Commit This Plan'}
+              <CheckCircle2 size={13} strokeWidth={2.0} aria-hidden="true" focusable="false" />
+              <span>{committing ? 'Committing...' : 'Commit'}</span>
             </button>
           )}
-          <button type="button" className="btn btn-secondary btn-small" onClick={onOpenConfigure}>
-            <Settings size={14} strokeWidth={2.0} aria-hidden="true" focusable="false" />
-            Configure
-          </button>
-          <div className="seg-tabs" role="group" aria-label="Payoff strategy">
-            <button
-              type="button"
-              className={`seg-tab${strategy === 'snowball' ? ' active' : ''}`}
-              aria-pressed={strategy === 'snowball'}
-              onClick={() => onChangeStrategy('snowball')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
-            >
-              <Snowflake size={14} strokeWidth={2.0} aria-hidden="true" focusable="false" />
-              Snowball
-            </button>
-            <button
-              type="button"
-              className={`seg-tab${strategy === 'avalanche' ? ' active' : ''}`}
-              aria-pressed={strategy === 'avalanche'}
-              onClick={() => onChangeStrategy('avalanche')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
-            >
-              <Mountain size={14} strokeWidth={2.0} aria-hidden="true" focusable="false" />
-              Avalanche
-            </button>
-          </div>
         </div>
       </div>
 
       {excludedDebtIds.length > 0 && (
-        <div
-          style={{
-            padding: '8px 14px',
-            background: 'color-mix(in srgb, var(--as-status-warning) 10%, transparent)',
-            border: '1px solid color-mix(in srgb, var(--as-status-warning) 30%, transparent)',
-            borderRadius: 'var(--as-radius-md)',
-            marginBottom: 16,
-            fontSize: '0.8125rem',
-            color: 'var(--as-status-warning)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-          }}
-        >
-          <AlertTriangle size={14} strokeWidth={2.0} aria-hidden="true" focusable="false" />
-          {excludedDebtIds.length} debt{excludedDebtIds.length > 1 ? 's' : ''} excluded from this
-          plan
+        <div className="debts-inline-alert debts-inline-alert-warning" role="status">
+          <AlertTriangle size={13} strokeWidth={2.0} aria-hidden="true" focusable="false" />
+          <span>
+            {excludedDebtIds.length} debt{excludedDebtIds.length > 1 ? 's' : ''} excluded from
+            this plan.
+          </span>
         </div>
       )}
 
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          gap: 12,
-          marginBottom: 16,
-          padding: '12px 16px',
-          background: 'var(--as-bg-base)',
-          borderRadius: 'var(--as-radius-md)',
-          border: '1px solid var(--as-border-subtle)',
-        }}
-      >
-        <label
-          htmlFor="target-payoff-months"
-          style={{
-            fontSize: '0.85rem',
-            color: 'var(--as-text-secondary)',
-            whiteSpace: 'nowrap',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-            margin: 0,
-          }}
-        >
-          <Target size={14} strokeWidth={2.0} aria-hidden="true" focusable="false" />
-          Target payoff in
-        </label>
-        <div className="input-unit-wrap" style={{ width: 96 }}>
-          <input
-            id="target-payoff-months"
-            aria-label="Target payoff months"
-            type="number"
-            min="1"
-            max="600"
-            className="has-unit-right"
-            value={targetMonths}
-            onChange={(e) => onChangeTargetMonths(e.target.value)}
-            placeholder={String(payoff.total_months || 12)}
-            style={{
-              width: '100%',
-              height: 32,
-              minHeight: 32,
-              padding: '0 32px 0 10px',
-              background: 'var(--as-bg-surface)',
-              border: '1px solid var(--as-border-subtle)',
-              borderRadius: 'var(--as-radius-sm)',
-              color: 'var(--as-text-primary)',
-              fontFamily: 'var(--as-font-mono)',
-              fontVariantNumeric: 'tabular-nums',
-              fontSize: '0.85rem',
-              fontWeight: 600,
-            }}
-          />
-          <span className="input-unit-right" aria-hidden="true">
-            mo
+      {(payoff.hit_cap || negAmortDebts.length > 0) && (
+        <div className="debts-inline-alert" role="status">
+          <AlertTriangle size={13} strokeWidth={2.0} aria-hidden="true" focusable="false" />
+          <span>
+            {cappedDebts.length > 0
+              ? `600-month cap reached on ${cappedDebts.map((d) => d.debt_name).join(', ')}. Increase payments or rollover to pay off balance.`
+              : `Negative amortization on ${negAmortDebts.map((d) => d.debt_name).join(', ')} (minimum payment below monthly interest; rescued via rollover).`}
           </span>
         </div>
-        {targetMonths && (
-          <button
-            type="button"
-            className="btn btn-secondary btn-small"
-            onClick={() => onChangeTargetMonths('')}
-            aria-label="Clear target payoff months"
-          >
-            <X size={12} strokeWidth={2.0} aria-hidden="true" focusable="false" />
-            Clear
-          </button>
-        )}
-        {targetMonths &&
-          (() => {
-            const targetDate = new Date();
-            targetDate.setMonth(targetDate.getMonth() + parseInt(targetMonths, 10));
-            return (
-              <span
-                className="tabular-nums"
-                style={{
-                  marginLeft: 'auto',
-                  fontSize: '0.8125rem',
-                  color: 'var(--as-status-success)',
-                  fontWeight: 600,
-                }}
-              >
-                Debt-free by{' '}
-                {targetDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
-              </span>
-            );
-          })()}
-      </div>
+      )}
 
-      <div
-        className={`payoff-stats-grid ${targetMonths ? 'cols-4' : ''}`}
-        style={{
-          padding: '16px 20px',
-          marginBottom: 24,
-          background: 'var(--as-bg-base)',
-          border: '1px solid var(--as-border-subtle)',
-          borderRadius: 'var(--as-radius-md)',
-        }}
-      >
-        <div>
-          <div className="stat-label">Strategy</div>
-          <div
-            style={{
-              fontSize: '1.15rem',
-              fontWeight: 700,
-              color: 'var(--as-status-info)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              marginTop: 4,
-            }}
-          >
-            {payoff.strategy === 'snowball' ? (
-              <>
-                <Snowflake size={14} strokeWidth={2.0} aria-hidden="true" focusable="false" />
-                Snowball
-              </>
-            ) : (
-              <>
-                <Mountain size={14} strokeWidth={2.0} aria-hidden="true" focusable="false" />
-                Avalanche
-              </>
-            )}
-          </div>
-          <div className="stat-sub" style={{ color: 'var(--as-text-secondary)' }}>
-            {payoff.strategy === 'snowball' ? 'Smallest balance first' : 'Highest APR first'}
-          </div>
-        </div>
-        <div>
-          <div className="stat-label">Months to Debt-Free</div>
-          <div
-            className="tabular-nums"
-            style={{
-              fontSize: '1.35rem',
-              fontWeight: 700,
-              fontFamily: 'var(--as-font-mono)',
-              color: 'var(--as-status-success)',
-              marginTop: 4,
-            }}
-          >
-            {payoff.total_months}
-          </div>
-          <div className="stat-sub tabular-nums" style={{ color: 'var(--as-text-secondary)' }}>
-            {(payoff.total_months / 12).toFixed(1)} years
-          </div>
-        </div>
-        <div>
-          <div className="stat-label">Total Interest Paid</div>
-          <div
-            className="tabular-nums"
-            style={{
-              fontSize: '1.35rem',
-              fontWeight: 700,
-              fontFamily: 'var(--as-font-mono)',
-              color:
-                payoff.total_interest_paid > 0.005
-                  ? 'var(--as-status-error)'
-                  : 'var(--as-text-tertiary)',
-              marginTop: 4,
-            }}
-          >
-            {fmt(payoff.total_interest_paid)}
-          </div>
-        </div>
-        {targetMonths && (
-          <div>
-            <div className="stat-label">Required Monthly Total</div>
-            <div
-              className="tabular-nums"
-              style={{
-                fontSize: '1.35rem',
-                fontWeight: 700,
-                fontFamily: 'var(--as-font-mono)',
-                color: 'var(--as-status-info)',
-                marginTop: 4,
-              }}
-            >
-              {fmt(payoff.debts_order.reduce((s, d) => s + Number(d.required_payment), 0))}
-            </div>
-            <div className="stat-sub tabular-nums" style={{ color: 'var(--as-text-secondary)' }}>
-              vs {fmt(totalPayments)} minimum
-            </div>
-          </div>
-        )}
-      </div>
-
-      <h4
-        style={{
-          marginBottom: 12,
-          color: 'var(--as-text-secondary)',
-          fontSize: '0.8125rem',
-          fontWeight: 600,
-          letterSpacing: '0.04em',
-        }}
-      >
-        PAYOFF TIMELINE
-      </h4>
-      <div style={{ width: '100%', minWidth: 0 }}>
-        <ResponsiveContainer
-          width="100%"
-          height={Math.max(160, payoff.debts_order.length * 50)}
-          minWidth={0}
-          minHeight={160}
-        >
-          <BarChart data={chartData} layout="vertical">
-            <CartesianGrid strokeDasharray="3 3" stroke="var(--as-border-subtle)" />
-            <XAxis
-              type="number"
-              stroke="var(--as-text-secondary)"
-              fontSize={12}
-              tick={{
-                fill: 'var(--as-text-secondary)',
-                fontSize: 12,
-                fontFamily: 'var(--as-font-mono)',
-              }}
-              ticks={ticks}
-              tickFormatter={formatMonthTick}
-              domain={[0, maxM]}
-              fontFamily="var(--as-font-mono)"
-            />
-            <YAxis
-              type="category"
-              dataKey="debt_name"
-              width={120}
-              stroke="var(--as-text-secondary)"
-              fontSize={12}
-              tick={{ fill: 'var(--as-text-secondary)', fontSize: 12 }}
-            />
-            <Tooltip
-              contentStyle={{
-                backgroundColor: 'var(--as-bg-overlay)',
-                border: '1px solid var(--as-border-strong)',
-                borderRadius: 'var(--as-radius-md)',
-                color: 'var(--as-text-primary)',
-                fontFamily: 'var(--as-font-mono)',
-                fontSize: '0.8125rem',
-              }}
-              itemStyle={{ color: 'var(--as-text-primary)' }}
-              labelStyle={{ color: 'var(--as-text-primary)', fontWeight: 600 }}
-              cursor={{
-                fill: 'color-mix(in srgb, var(--as-text-primary) 5%, transparent)',
-              }}
-              formatter={(v, name) =>
-                name === 'months_to_payoff' || name === 'Months'
-                  ? `${v} months`
-                  : fmt(Number(v))
-              }
-            />
-            <Bar
-              dataKey="months_to_payoff"
-              fill="var(--as-accent-primary)"
-              radius={[0, 4, 4, 0]}
-              name="Months"
-            />
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-
-      <PayoffScheduleTable
-        strategy={payoff.strategy}
-        totalMonths={payoff.total_months}
-        totalBudget={totalBudget}
-        maxM={maxM}
-        chartData={chartData}
-        schedule={schedule}
-      />
-    </div>
+      {view === 'queue' && <PayoffQueueView debtsOrder={payoff.debts_order} />}
+      {view === 'curve' && (
+        <PayoffCurveChart debtsOrder={payoff.debts_order} schedule={payoff.schedule} />
+      )}
+      {view === 'matrix' && (
+        <PayoffMatrixView
+          debtsOrder={payoff.debts_order}
+          schedule={payoff.schedule}
+          totalMonths={payoff.total_months}
+          horizon={horizon}
+        />
+      )}
+    </section>
   );
 }

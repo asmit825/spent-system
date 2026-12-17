@@ -28,21 +28,9 @@ export interface BonusPlanResult {
   allocations: BonusPlanAllocation[];
 }
 
-export interface PayoffPlanDebtOrder {
-  debt_id: string;
-  debt_name: string;
-  starting_balance: number;
-  interest_rate: number;
-  required_payment: number;
-  months_to_payoff: number;
-}
-
-export interface PayoffPlanResult {
-  strategy: 'snowball' | 'avalanche';
-  total_months: number;
-  total_interest_paid: number;
-  debts_order: PayoffPlanDebtOrder[];
-}
+export type VisibleRows = 5 | 10 | 'all';
+export type WorkbenchView = 'queue' | 'curve' | 'matrix';
+export type ScheduleHorizon = 12 | 24 | 120;
 
 export interface CommittedPlan {
   id: string;
@@ -64,8 +52,6 @@ export interface DebtFormState {
   payment_strategy: string;
   url: string;
 }
-
-export type VisibleRows = 5 | 10 | 'all';
 
 export const TIER_DOT_CONFIG = {
   good: {
@@ -137,6 +123,15 @@ export const fmt = (n: number | string) => {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(normalized);
+};
+
+export const fmtCompact = (n: number | string) => {
+  const parsed = typeof n === 'number' ? n : Number(n);
+  const val = Number.isFinite(parsed) ? parsed : 0;
+  const abs = Math.abs(val);
+  if (abs >= 1_000_000) return `$${(val / 1_000_000).toFixed(1)}M`;
+  if (abs >= 1_000) return `$${(val / 1_000).toFixed(abs >= 10_000 ? 0 : 1)}k`;
+  return `$${Math.round(val)}`;
 };
 
 export const parseCsvLine = (line: string): string[] => {

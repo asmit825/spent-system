@@ -46,7 +46,7 @@ export default function Debts() {
         onOpenLinkModal={ws.openLinkModal}
       />
 
-      {ws.payoff && !ws.loading && (
+      {ws.payoff && !ws.loading && ws.debts.length > 0 && (
         <PayoffPlanSection
           payoff={ws.payoff}
           strategy={ws.strategy}
@@ -56,7 +56,7 @@ export default function Debts() {
           excludedDebtIds={ws.excludedDebtIds}
           committedPlan={ws.committedPlan}
           committing={ws.committing}
-          totalPayments={ws.totalPayments}
+          hasDebts={ws.debts.length > 0}
           onCommitPlan={ws.commitPlan}
           onUnlockPlan={ws.unlockPlan}
           onOpenConfigure={() => ws.setShowPayoffConfig(true)}
