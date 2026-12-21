@@ -1,12 +1,16 @@
 // Shared This Month operational workspace orchestrator for /dashboard/this-month and /dashboard/prototype.
 'use client';
 
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
   AlertTriangle,
+  Camera,
+  Check,
   ChevronLeft,
   ChevronRight,
   Calendar,
+  History,
   Snowflake,
   Mountain,
   CheckCircle2,
@@ -16,8 +20,10 @@ import {
 } from 'lucide-react';
 import { useSandboxMonth, MONTH_NAMES, fmt } from '../hooks/useSandboxMonth';
 import { computeSandboxMetrics } from '../hooks/sandboxMetrics';
+import { useMonthSnapshots } from '../hooks/useMonthSnapshots';
 import VariantALedger from '../variants/VariantALedger';
 import ForecastAndFlowDeck from './ForecastAndFlowDeck';
+import SnapshotHistoryView from './SnapshotHistoryView';
 import ObligationDrawer from './ObligationDrawer';
 import PrototypeSwitcher from '../../components/PrototypeSwitcher';
 
@@ -116,10 +122,17 @@ export function ThisMonthWorkspaceSkeleton() {
 }
 
 export default function ThisMonthWorkspace({ defaultMemoryOnly = false }: ThisMonthWorkspaceProps) {
+  const searchParams = useSearchParams();
   const state = useSandboxMonth(defaultMemoryOnly);
   const metrics = computeSandboxMetrics(state);
+  const snapshotsDisabled = defaultMemoryOnly || state.memoryOnly || state.usingBenchmark;
+  const snapshotsState = useMonthSnapshots({
+    disabled: snapshotsDisabled,
+    showToast: state.showToast,
+  });
   const executeTabRef = useRef<HTMLButtonElement>(null);
   const forecastTabRef = useRef<HTMLButtonElement>(null);
+  const snapshotsTabRef = useRef<HTMLButtonElement>(null);
 
   const {
     data,
@@ -171,21 +184,28 @@ export default function ThisMonthWorkspace({ defaultMemoryOnly = false }: ThisMo
     setViewYear(now.getFullYear());
   };
 
+  const tabParam = searchParams.get('tab');
+  useEffect(() => {
+    if (tabParam === 'snapshots' || tabParam === 'forecast' || tabParam === 'execute') {
+      setActiveWorkspaceTab(tabParam);
+    }
+  }, [tabParam, setActiveWorkspaceTab]);
+
   const handleLoadDemoSandbox = () => {
     setMemoryOnly(true);
     applyBenchmarkState();
   };
 
   const handleTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const tabs: Array<'execute' | 'forecast' | 'snapshots'> = ['execute', 'forecast', 'snapshots'];
+    const refs = [executeTabRef, forecastTabRef, snapshotsTabRef];
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       e.preventDefault();
-      const next = activeWorkspaceTab === 'execute' ? 'forecast' : 'execute';
-      setActiveWorkspaceTab(next);
-      if (next === 'execute') {
-        executeTabRef.current?.focus();
-      } else {
-        forecastTabRef.current?.focus();
-      }
+      const idx = tabs.indexOf(activeWorkspaceTab);
+      const nextIdx =
+        e.key === 'ArrowRight' ? (idx + 1) % tabs.length : (idx - 1 + tabs.length) % tabs.length;
+      setActiveWorkspaceTab(tabs[nextIdx]);
+      refs[nextIdx].current?.focus();
     }
   };
 
@@ -395,8 +415,36 @@ export default function ThisMonthWorkspace({ defaultMemoryOnly = false }: ThisMo
           )}
         </div>
 
-        {/* Mode Switcher: Execute Bills vs Forecast & Flow */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        {/* Snapshot Capture Camera Trigger + Mode Switcher */}
+        <div className="tm-header-actions">
+          <div className="tooltip-wrapper">
+            <button
+              type="button"
+              className={`tm-touch-btn tm-snapshot-trigger ${snapshotsState.justCaptured ? 'tm-snapshot-trigger-saved' : ''}`}
+              onClick={() => snapshotsState.captureSnapshot(state, metrics)}
+              disabled={snapshotsState.capturing || snapshotsDisabled}
+              aria-label="Capture manual day snapshot of This Month"
+            >
+              {snapshotsState.capturing ? (
+                <RefreshCw size={14} strokeWidth={2.0} className="animate-spin" aria-hidden="true" focusable="false" />
+              ) : snapshotsState.justCaptured ? (
+                <Check size={14} strokeWidth={2.2} aria-hidden="true" focusable="false" />
+              ) : (
+                <Camera size={14} strokeWidth={2.0} aria-hidden="true" focusable="false" />
+              )}
+              <span>{snapshotsState.justCaptured ? 'Saved' : 'Snapshot'}</span>
+            </button>
+            <div className="tooltip-bubble" role="tooltip">
+              <span>
+                {snapshotsDisabled
+                  ? 'Disabled in demo sandbox mode'
+                  : snapshotsState.lastCapturedTodayLabel
+                  ? `Capture day snapshot · Last saved ${snapshotsState.lastCapturedTodayLabel}`
+                  : 'Capture snapshot of banks, bills, and debts'}
+              </span>
+            </div>
+          </div>
+
           <div
             className="tm-mode-switcher"
             role="tablist"
@@ -412,26 +460,11 @@ export default function ThisMonthWorkspace({ defaultMemoryOnly = false }: ThisMo
               aria-controls="tm-panel-execute"
               tabIndex={activeWorkspaceTab === 'execute' ? 0 : -1}
               onClick={() => setActiveWorkspaceTab('execute')}
-              style={{
-                minHeight: 26,
-                padding: '0 12px',
-                borderRadius: 'var(--as-radius-sm)',
-                border: 'none',
-                background: activeWorkspaceTab === 'execute' ? 'var(--as-accent-muted)' : 'transparent',
-                color: activeWorkspaceTab === 'execute' ? 'var(--as-accent-primary)' : 'var(--as-text-secondary)',
-                fontSize: '0.75rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-              }}
+              className={`tm-mode-tab ${activeWorkspaceTab === 'execute' ? 'tm-mode-tab-active' : ''}`}
             >
               <CheckSquare size={13} strokeWidth={2.0} aria-hidden="true" focusable="false" />
               <span>Execute Bills</span>
-              <span style={{ fontFamily: 'var(--as-font-mono)', fontVariantNumeric: 'tabular-nums' }}>
-                ({metrics.paidObligationCount}/{metrics.totalObligationCount})
-              </span>
+              <span style={{ fontFamily: 'var(--as-font-mono)', fontVariantNumeric: 'tabular-nums' }}>({metrics.paidObligationCount}/{metrics.totalObligationCount})</span>
             </button>
             <button
               ref={forecastTabRef}
@@ -442,23 +475,27 @@ export default function ThisMonthWorkspace({ defaultMemoryOnly = false }: ThisMo
               aria-controls="tm-panel-forecast"
               tabIndex={activeWorkspaceTab === 'forecast' ? 0 : -1}
               onClick={() => setActiveWorkspaceTab('forecast')}
-              style={{
-                minHeight: 26,
-                padding: '0 12px',
-                borderRadius: 'var(--as-radius-sm)',
-                border: 'none',
-                background: activeWorkspaceTab === 'forecast' ? 'var(--as-accent-muted)' : 'transparent',
-                color: activeWorkspaceTab === 'forecast' ? 'var(--as-accent-primary)' : 'var(--as-text-secondary)',
-                fontSize: '0.75rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-              }}
+              className={`tm-mode-tab ${activeWorkspaceTab === 'forecast' ? 'tm-mode-tab-active' : ''}`}
             >
               <TrendingUp size={13} strokeWidth={2.0} aria-hidden="true" focusable="false" />
               <span>Forecast &amp; Flow</span>
+            </button>
+            <button
+              ref={snapshotsTabRef}
+              id="tm-tab-snapshots"
+              type="button"
+              role="tab"
+              aria-selected={activeWorkspaceTab === 'snapshots'}
+              aria-controls="tm-panel-snapshots"
+              tabIndex={activeWorkspaceTab === 'snapshots' ? 0 : -1}
+              onClick={() => { setActiveWorkspaceTab('snapshots'); snapshotsState.closeSnapshot(); }}
+              className={`tm-mode-tab ${activeWorkspaceTab === 'snapshots' ? 'tm-mode-tab-active' : ''}`}
+            >
+              <History size={13} strokeWidth={2.0} aria-hidden="true" focusable="false" />
+              <span>Snapshots</span>
+              {snapshotsState.snapshots.length > 0 && (
+                <span style={{ fontFamily: 'var(--as-font-mono)', fontVariantNumeric: 'tabular-nums' }}>({snapshotsState.snapshots.length})</span>
+              )}
             </button>
           </div>
         </div>
@@ -499,10 +536,20 @@ export default function ThisMonthWorkspace({ defaultMemoryOnly = false }: ThisMo
         </div>
       )}
 
-      {/* Main Content Area: Execute Bills or Forecast & Flow */}
+      {/* Main Content Area: Execute Bills, Forecast & Flow, or Historical Snapshots */}
       {activeWorkspaceTab === 'forecast' ? (
         <div id="tm-panel-forecast" role="tabpanel" aria-labelledby="tm-tab-forecast">
           <ForecastAndFlowDeck state={state} metrics={metrics} />
+        </div>
+      ) : activeWorkspaceTab === 'snapshots' ? (
+        <div id="tm-panel-snapshots" role="tabpanel" aria-labelledby="tm-tab-snapshots">
+          <SnapshotHistoryView
+            snapshotsState={snapshotsState}
+            disabled={snapshotsDisabled}
+            viewMonth={viewMonth}
+            viewYear={viewYear}
+            onCaptureNow={() => snapshotsState.captureSnapshot(state, metrics)}
+          />
         </div>
       ) : (
         <div id="tm-panel-execute" role="tabpanel" aria-labelledby="tm-tab-execute">

@@ -1,13 +1,14 @@
 // Ranked Queue table view showing priority order, proportional payoff bars, interest, and payoff date.
 
 import type { PayoffDebtSummary } from '@/app/lib/payoff-engine';
-import { fmt } from '../types';
+import { fmt, VisibleRows } from '../types';
 
 interface PayoffQueueViewProps {
   debtsOrder: PayoffDebtSummary[];
+  visibleRows: VisibleRows;
 }
 
-export default function PayoffQueueView({ debtsOrder }: PayoffQueueViewProps) {
+export default function PayoffQueueView({ debtsOrder, visibleRows }: PayoffQueueViewProps) {
   if (debtsOrder.length === 0) {
     return (
       <div className="debts-empty-state">
@@ -17,9 +18,15 @@ export default function PayoffQueueView({ debtsOrder }: PayoffQueueViewProps) {
   }
 
   const maxMonths = Math.max(...debtsOrder.map((d) => d.months_to_payoff), 1);
+  const isScrollable = visibleRows !== 'all' && debtsOrder.length > visibleRows;
+  const cappedMaxHeight =
+    isScrollable && typeof visibleRows === 'number' ? 30 + visibleRows * 34 : undefined;
 
   return (
-    <div className="debts-table-scroll">
+    <div
+      className={`debts-table-scroll${isScrollable ? ' is-capped' : ''}`}
+      style={{ maxHeight: cappedMaxHeight }}
+    >
       <table className="debts-table">
         <thead>
           <tr>

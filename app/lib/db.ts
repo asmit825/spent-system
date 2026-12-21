@@ -40,28 +40,16 @@ function getDb() {
   return null;
 }
 
-// Run migrations script
+// Run migrations script (idempotent CREATE TABLE/INDEX IF NOT EXISTS)
 function runMigrations(db: any) {
   if (initialized) return;
   try {
-    const tableCheck = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='users'").get();
-    if (!tableCheck) {
-      console.log("⚙️ [DB] Running SQLite migrations...");
-      const schemaPath = path.resolve(process.cwd(), 'app/lib/schema-sqlite.sql');
-      const schemaSql = fs.readFileSync(schemaPath, 'utf-8');
-      db.exec(schemaSql);
-      
-      // Seed default categories
-      const count = db.prepare("SELECT COUNT(*) as count FROM expense_categories").get().count;
-      if (count === 0) {
-        console.log("🌱 [DB] Seeding default categories...");
-        // Creating a temporary system user for seeding if none exists, or let sandbox seed it
-      }
-      console.log("✅ [DB] SQLite migrations completed successfully.");
-    }
+    const schemaPath = path.resolve(process.cwd(), 'app/lib/schema-sqlite.sql');
+    const schemaSql = fs.readFileSync(schemaPath, 'utf-8');
+    db.exec(schemaSql);
     initialized = true;
   } catch (error) {
-    console.error("❌ [DB] SQLite Migrations Error:", error);
+    console.error('SQLite Migrations Error:', error);
   }
 }
 

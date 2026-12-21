@@ -119,6 +119,22 @@ async function insertCommittedPayoffPlan(row) {
     ON CONFLICT DO NOTHING`;
 }
 
+async function insertDailySnapshot(row) {
+  await sql`INSERT INTO daily_snapshots (
+      id, user_id, snapshot_date, captured_at, view_month, view_year, note,
+      current_safe_cash, month_end_projected, total_balance, total_income, income_received,
+      total_expenses, expenses_paid, total_debt_payments, debts_paid, total_debt_balance,
+      paid_count, total_count, payload_json
+    )
+    VALUES (
+      ${row.id}, ${row.user_id}, ${row.snapshot_date}, ${row.captured_at}, ${row.view_month}, ${row.view_year}, ${row.note},
+      ${row.current_safe_cash}, ${row.month_end_projected}, ${row.total_balance}, ${row.total_income}, ${row.income_received},
+      ${row.total_expenses}, ${row.expenses_paid}, ${row.total_debt_payments}, ${row.debts_paid}, ${row.total_debt_balance},
+      ${row.paid_count}, ${row.total_count}, ${row.payload_json}
+    )
+    ON CONFLICT DO NOTHING`;
+}
+
 // ── Table config ──
 const TABLES = [
   { name: 'users', insert: insertUser },
@@ -137,6 +153,7 @@ const TABLES = [
   { name: 'sandbox_instances', insert: insertSandboxInstance },
   { name: 'sandbox_items', insert: insertSandboxItem },
   { name: 'committed_payoff_plan', insert: insertCommittedPayoffPlan },
+  { name: 'daily_snapshots', insert: insertDailySnapshot },
 ];
 
 // ── Main ──
@@ -167,7 +184,8 @@ async function main() {
     SELECT 'debts', COUNT(*) FROM debts UNION ALL
     SELECT 'envelopes', COUNT(*) FROM envelopes UNION ALL
     SELECT 'wants', COUNT(*) FROM wants UNION ALL
-    SELECT 'sandbox_items', COUNT(*) FROM sandbox_items
+    SELECT 'sandbox_items', COUNT(*) FROM sandbox_items UNION ALL
+    SELECT 'daily_snapshots', COUNT(*) FROM daily_snapshots
   `;
   for (const r of counts) console.log(`   ${r.t}: ${r.c}`);
 

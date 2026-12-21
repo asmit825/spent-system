@@ -170,3 +170,29 @@ CREATE TABLE IF NOT EXISTS committed_payoff_plan (
     excluded_debt_ids TEXT,
     committed_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS daily_snapshots (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    snapshot_date TEXT NOT NULL,
+    captured_at TEXT NOT NULL DEFAULT (datetime('now')),
+    view_month INTEGER NOT NULL,
+    view_year INTEGER NOT NULL,
+    note TEXT,
+    current_safe_cash REAL NOT NULL DEFAULT 0.0,
+    month_end_projected REAL NOT NULL DEFAULT 0.0,
+    total_balance REAL NOT NULL DEFAULT 0.0,
+    total_income REAL NOT NULL DEFAULT 0.0,
+    income_received REAL NOT NULL DEFAULT 0.0,
+    total_expenses REAL NOT NULL DEFAULT 0.0,
+    expenses_paid REAL NOT NULL DEFAULT 0.0,
+    total_debt_payments REAL NOT NULL DEFAULT 0.0,
+    debts_paid REAL NOT NULL DEFAULT 0.0,
+    total_debt_balance REAL NOT NULL DEFAULT 0.0,
+    paid_count INTEGER NOT NULL DEFAULT 0,
+    total_count INTEGER NOT NULL DEFAULT 0,
+    payload_json TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_daily_snapshots_user_date
+    ON daily_snapshots (user_id, snapshot_date DESC, captured_at DESC);

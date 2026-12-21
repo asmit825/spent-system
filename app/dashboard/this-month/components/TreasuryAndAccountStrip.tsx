@@ -39,6 +39,7 @@ export default function TreasuryAndAccountStrip({
 
   const { accountsWithMetrics } = metrics;
   const visibleAccounts = accountsWithMetrics.filter((a) => a.visible);
+  const hiddenCount = accountsWithMetrics.filter((a) => !!hiddenAccountIds[a.id]).length;
 
   useEffect(() => {
     if (!popoverOpen) return;
@@ -265,7 +266,13 @@ export default function TreasuryAndAccountStrip({
                               id={checkId}
                               type="checkbox"
                               checked={!hiddenAccountIds[a.id]}
-                              onChange={() => setHiddenAccountIds((p) => ({ ...p, [a.id]: !p[a.id] }))}
+                              onChange={() => {
+                                const willHide = !hiddenAccountIds[a.id];
+                                setHiddenAccountIds((p) => ({ ...p, [a.id]: willHide }));
+                                if (willHide && selectedAccountFilter === a.id) {
+                                  setSelectedAccountFilter(null);
+                                }
+                              }}
                             />
                             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.name}</span>
                           </span>
@@ -275,6 +282,37 @@ export default function TreasuryAndAccountStrip({
                         </label>
                       );
                     })}
+                  </div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginTop: 8,
+                      paddingTop: 8,
+                      borderTop: '1px solid var(--as-border-subtle)',
+                      fontSize: '0.6875rem',
+                      color: 'var(--as-text-tertiary)',
+                    }}
+                  >
+                    <span>Saved in this browser</span>
+                    {hiddenCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setHiddenAccountIds({})}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          padding: '2px 4px',
+                          color: 'var(--as-accent-primary)',
+                          fontSize: '0.6875rem',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Show all ({hiddenCount} hidden)
+                      </button>
+                    )}
                   </div>
                 </div>
               )}

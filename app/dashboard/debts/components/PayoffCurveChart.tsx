@@ -10,14 +10,20 @@ import {
   CartesianGrid,
 } from 'recharts';
 import type { PayoffDebtSummary, PayoffScheduleMonth } from '@/app/lib/payoff-engine';
-import { fmt, fmtCompact } from '../types';
+import { fmt, fmtCompact, VisibleRows } from '../types';
 
 interface PayoffCurveChartProps {
   debtsOrder: PayoffDebtSummary[];
   schedule: PayoffScheduleMonth[];
+  visibleRows: VisibleRows;
 }
 
-export default function PayoffCurveChart({ debtsOrder, schedule }: PayoffCurveChartProps) {
+export default function PayoffCurveChart({
+  debtsOrder,
+  schedule,
+  visibleRows,
+}: PayoffCurveChartProps) {
+  const chartHeight = visibleRows === 'all' ? 448 : visibleRows === 10 ? 336 : 224;
   const totalStarting = debtsOrder.reduce((sum, d) => sum + d.starting_balance, 0);
   const curveData = schedule.map((row) => ({
     label: row.label,
@@ -27,20 +33,20 @@ export default function PayoffCurveChart({ debtsOrder, schedule }: PayoffCurveCh
 
   if (curveData.length === 0 || totalStarting <= 0.01) {
     return (
-      <div className="debts-chart-wrap">
+      <div className="debts-chart-wrap" style={{ height: chartHeight + 24 }}>
         <div className="debts-chart-empty">No active balances to plot.</div>
       </div>
     );
   }
 
   return (
-    <div className="debts-chart-wrap">
+    <div className="debts-chart-wrap" style={{ height: chartHeight + 24 }}>
       <ResponsiveContainer
         width="100%"
-        height={224}
+        height={chartHeight}
         minWidth={0}
-        minHeight={224}
-        initialDimension={{ width: 640, height: 224 }}
+        minHeight={chartHeight}
+        initialDimension={{ width: 640, height: chartHeight }}
       >
         <AreaChart data={curveData}>
           <defs>

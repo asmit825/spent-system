@@ -4,6 +4,11 @@
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import axios from 'axios';
+import {
+  AccountVisibilityPreset,
+  readAccountVisibility,
+  writeAccountVisibility,
+} from './accountVisibilityStorage';
 
 export const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -173,9 +178,9 @@ export function useSandboxMonth(defaultMemoryOnly = false) {
   const [usePaymentStrategy, setUsePaymentStrategy] = useState(true);
 
   const [selectedAccountFilter, setSelectedAccountFilter] = useState<string | null>(null);
-  const [accountPreset, setAccountPreset] = useState<'active' | 'checking' | 'all'>('all');
+  const [accountPreset, setAccountPreset] = useState<AccountVisibilityPreset>('all');
   const [hiddenAccountIds, setHiddenAccountIds] = useState<Record<string, boolean>>({});
-  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState<'execute' | 'forecast'>('execute');
+  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState<'execute' | 'forecast' | 'snapshots'>('execute');
   const [inspectedObligationId, setInspectedObligationId] = useState<string | null>(null);
   const [inboundModalAccountId, setInboundModalAccountId] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -184,6 +189,32 @@ export function useSandboxMonth(defaultMemoryOnly = false) {
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestCounterRef = useRef(0);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const visibilityHydratedRef = useRef(false);
+
+  useEffect(() => {
+    if (defaultMemoryOnly) {
+      visibilityHydratedRef.current = true;
+      return;
+    }
+    let cancelled = false;
+    const saved = readAccountVisibility();
+    queueMicrotask(() => {
+      if (cancelled) return;
+      if (saved) {
+        setAccountPreset(saved.accountPreset);
+        setHiddenAccountIds(saved.hiddenAccountIds);
+      }
+      visibilityHydratedRef.current = true;
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [defaultMemoryOnly]);
+
+  useEffect(() => {
+    if (!visibilityHydratedRef.current || defaultMemoryOnly || memoryOnly || usingBenchmark) return;
+    writeAccountVisibility({ hiddenAccountIds, accountPreset });
+  }, [hiddenAccountIds, accountPreset, defaultMemoryOnly, memoryOnly, usingBenchmark]);
 
   useEffect(() => {
     return () => {
