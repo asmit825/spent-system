@@ -7,6 +7,7 @@ import axios from 'axios';
 import {
   PanelLeft,
   CalendarDays,
+  Camera,
   Landmark,
   Coins,
   Receipt,
@@ -171,6 +172,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
 
   const commandItems: CommandItem[] = [
     { id: 'nav-this-month', label: 'This Month', category: 'Navigation', icon: CalendarDays, perform: () => { router.push('/dashboard/this-month'); setCmdOpen(false); }, keywords: ['matrix', 'calendar', 'monthly', 'cashflow'], shortcut: '↵' },
+    { id: 'nav-snapshots', label: 'Historical Snapshots', category: 'Navigation', icon: Camera, perform: () => { router.push('/dashboard/this-month?tab=snapshots'); setCmdOpen(false); }, keywords: ['snapshot', 'history', 'archive', 'days', 'log'], shortcut: '↵' },
     { id: 'nav-accounts', label: 'Accounts', category: 'Navigation', icon: Landmark, perform: () => { router.push('/dashboard/accounts'); setCmdOpen(false); }, keywords: ['banks', 'balances', 'institutions'], shortcut: '↵' },
     { id: 'nav-income', label: 'Income', category: 'Navigation', icon: Coins, perform: () => { router.push('/dashboard/income'); setCmdOpen(false); }, keywords: ['paycheck', 'salary', 'allocations'], shortcut: '↵' },
     { id: 'nav-expenses', label: 'Expenses', category: 'Navigation', icon: Receipt, perform: () => { router.push('/dashboard/expenses'); setCmdOpen(false); }, keywords: ['spending', 'bills', 'outflow'], shortcut: '↵' },
