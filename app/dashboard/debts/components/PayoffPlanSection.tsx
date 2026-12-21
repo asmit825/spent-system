@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import type { PayoffScheduleResponse, PayoffStrategy } from '@/app/lib/payoff-engine';
-import { CommittedPlan, fmt, ScheduleHorizon, WorkbenchView } from '../types';
+import { CommittedPlan, fmt, ScheduleHorizon, VisibleRows, WorkbenchView } from '../types';
 import PayoffCurveChart from './PayoffCurveChart';
 import PayoffMatrixView from './PayoffMatrixView';
 import PayoffQueueView from './PayoffQueueView';
@@ -40,6 +40,12 @@ const HORIZON_OPTIONS: ReadonlyArray<{ value: ScheduleHorizon; label: string }> 
   { value: 120, label: 'All' },
 ];
 
+const ROW_LIMIT_OPTIONS: ReadonlyArray<{ value: VisibleRows; label: string }> = [
+  { value: 5, label: '5' },
+  { value: 10, label: '10' },
+  { value: 'all', label: 'All' },
+];
+
 export default function PayoffPlanSection({
   payoff,
   strategy,
@@ -56,6 +62,7 @@ export default function PayoffPlanSection({
 }: PayoffPlanSectionProps) {
   const [view, setView] = useState<WorkbenchView>('queue');
   const [horizon, setHorizon] = useState<ScheduleHorizon>(24);
+  const [visibleRows, setVisibleRows] = useState<VisibleRows>(5);
 
   const parsedTarget = targetMonths ? parseInt(targetMonths, 10) : NaN;
   const hasValidTarget = Number.isFinite(parsedTarget) && parsedTarget > 0;
@@ -69,6 +76,8 @@ export default function PayoffPlanSection({
 
   const negAmortDebts = payoff.debts_order.filter((d) => d.is_negative_amortization);
   const cappedDebts = payoff.debts_order.filter((d) => d.hit_cap);
+  const isScrollable =
+    view !== 'curve' && visibleRows !== 'all' && payoff.debts_order.length > visibleRows;
 
   return (
     <section className="debts-panel" aria-label="Payoff workbench">
@@ -127,6 +136,24 @@ export default function PayoffPlanSection({
         </div>
 
         <div className="debts-bar-controls">
+          <div className="debts-row-limit-group">
+            <span className="debts-row-limit-label">Rows:</span>
+            <div className="debts-seg-control" role="group" aria-label="Visible payoff workbench rows">
+              {ROW_LIMIT_OPTIONS.map((opt) => (
+                <button
+                  key={String(opt.value)}
+                  type="button"
+                  className={`debts-seg-btn${visibleRows === opt.value ? ' active' : ''}`}
+                  aria-pressed={visibleRows === opt.value}
+                  onClick={() => setVisibleRows(opt.value)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {isScrollable && <span className="debts-overflow-hint">scroll for all</span>}
+
           {view === 'matrix' && (
             <div className="debts-seg-control" role="group" aria-label="Schedule horizon">
               {HORIZON_OPTIONS.map((opt) => (
@@ -258,9 +285,15 @@ export default function PayoffPlanSection({
         </div>
       )}
 
-      {view === 'queue' && <PayoffQueueView debtsOrder={payoff.debts_order} />}
+      {view === 'queue' && (
+        <PayoffQueueView debtsOrder={payoff.debts_order} visibleRows={visibleRows} />
+      )}
       {view === 'curve' && (
-        <PayoffCurveChart debtsOrder={payoff.debts_order} schedule={payoff.schedule} />
+        <PayoffCurveChart
+          debtsOrder={payoff.debts_order}
+          schedule={payoff.schedule}
+          visibleRows={visibleRows}
+        />
       )}
       {view === 'matrix' && (
         <PayoffMatrixView
@@ -268,6 +301,7 @@ export default function PayoffPlanSection({
           schedule={payoff.schedule}
           totalMonths={payoff.total_months}
           horizon={horizon}
+          visibleRows={visibleRows}
         />
       )}
     </section>

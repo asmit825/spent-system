@@ -2,13 +2,14 @@
 
 import { ArrowUpRight, Check } from 'lucide-react';
 import type { PayoffDebtSummary, PayoffScheduleMonth } from '@/app/lib/payoff-engine';
-import { fmt, ScheduleHorizon } from '../types';
+import { fmt, ScheduleHorizon, VisibleRows } from '../types';
 
 interface PayoffMatrixViewProps {
   debtsOrder: PayoffDebtSummary[];
   schedule: PayoffScheduleMonth[];
   totalMonths: number;
   horizon: ScheduleHorizon;
+  visibleRows: VisibleRows;
 }
 
 export default function PayoffMatrixView({
@@ -16,6 +17,7 @@ export default function PayoffMatrixView({
   schedule,
   totalMonths,
   horizon,
+  visibleRows,
 }: PayoffMatrixViewProps) {
   if (debtsOrder.length === 0) {
     return (
@@ -26,6 +28,9 @@ export default function PayoffMatrixView({
   }
 
   const visibleSchedule = schedule.slice(0, horizon);
+  const isScrollable = visibleRows !== 'all' && debtsOrder.length > visibleRows;
+  const cappedMaxHeight =
+    isScrollable && typeof visibleRows === 'number' ? 30 + visibleRows * 34 + 32 + 8 : undefined;
 
   return (
     <>
@@ -35,7 +40,10 @@ export default function PayoffMatrixView({
           Window totals reflect visible months only.
         </div>
       )}
-      <div className="debts-matrix-wrap">
+      <div
+        className={`debts-matrix-wrap${isScrollable ? ' is-capped' : ''}`}
+        style={{ maxHeight: cappedMaxHeight }}
+      >
         <table className="debts-matrix-table">
           <thead>
             <tr>

@@ -414,10 +414,14 @@
 }
 
 .debts-matrix-wrap {
-  max-height: 360px;
-  overflow: auto;
+  overflow-x: auto;
+  overflow-y: visible;
   border-bottom-left-radius: var(--as-radius-md);
   border-bottom-right-radius: var(--as-radius-md);
+}
+
+.debts-matrix-wrap.is-capped {
+  overflow-y: auto;
 }
 
 .debts-matrix-table {
@@ -440,6 +444,8 @@
 
 .debts-matrix-table thead th {
   top: 0;
+  height: 30px;
+  box-sizing: border-box;
   font-size: 0.6875rem;
   font-weight: 600;
   color: var(--as-text-secondary);
@@ -447,6 +453,8 @@
 }
 
 .debts-matrix-table tbody td {
+  height: 34px;
+  box-sizing: border-box;
   padding: 6px 10px;
   text-align: right;
   border-bottom: 1px solid var(--as-border-subtle);
@@ -459,6 +467,8 @@
 
 .debts-matrix-table tfoot td {
   bottom: 0;
+  height: 32px;
+  box-sizing: border-box;
   font-weight: 700;
   border-top: 1px solid var(--as-border-strong);
   color: var(--as-text-primary);
